@@ -68,3 +68,113 @@ const DRUG_DB = [
     { name: "Bease", potency: null }, // 역가 불필요
     { name: "Bromeline", potency: null } // 역가 불필요
 ];
+
+// ════════════════════════════════════════════
+// 1회 투여 참고 용량 범위 (오투약 방지 경고용)
+// ════════════════════════════════════════════
+// - 단위: 1회 투여량. mg/kg (약물명에 "(ug)"이 있으면 ug/kg)
+// - 출처: Plumb's Veterinary Drug Handbook, BSAVA Small Animal Formulary 등
+//   표준 수의 처방집의 개·고양이 경구 용량을 바탕으로 정리한 "넓은" 범위입니다.
+//   10배 오기·소수점 실수 같은 큰 오류를 잡기 위한 것이며, 처방 결정은 수의사 판단이 우선입니다.
+// - 범위를 벗어나면 경고만 표시하고, 처방은 막지 않습니다.
+// - 근거가 부족하거나 용도별 편차가 큰 약물은 일부러 넣지 않았습니다 (경고 없음).
+// - 값 수정/추가: 약물명(DRUG_DB의 name과 정확히 같게): { min, max, note }
+const DOSE_RANGES = {
+  "AMC": { min: 10, max: 25 },
+  "acetazolamide": { min: 4, max: 10 },
+  "allopurinol": { min: 5, max: 15 },
+  "aminophylline": { min: 4, max: 11 },
+  "amitriptyline": { min: 0.5, max: 2 },
+  "amlodipine": { min: 0.1, max: 0.5, note: "고양이 보통 0.625~1.25mg/마리" },
+  "atenolol": { min: 0.2, max: 2 },
+  "azathioprine": { min: 0.5, max: 2, note: "고양이 사용 금지 (골수억제)" },
+  "benazepril": { min: 0.25, max: 1 },
+  "bromhexin": { min: 0.5, max: 2 },
+  "C.pheniramine": { min: 0.2, max: 0.8 },
+  "calcitriol(본키) (ug)": { min: 0.0025, max: 0.03, note: "만성 신부전 유지 2.5~5 ng/kg/day" },
+  "carprofen": { min: 1, max: 4.4, note: "고양이 반복 투여 비권장" },
+  "cefixime": { min: 5, max: 12.5 },
+  "cephalexin": { min: 10, max: 30 },
+  "cephradine": { min: 10, max: 30 },
+  "cerenia(maropitant)": { min: 1, max: 2, note: "멀미 예방 시 8mg/kg (개)" },
+  "maropitant": { min: 1, max: 2, note: "멀미 예방 시 8mg/kg (개)" },
+  "cetirizine": { min: 0.5, max: 1.5 },
+  "ciprofloxacin": { min: 5, max: 25 },
+  "clindamycin": { min: 5, max: 12.5 },
+  "clopidogrel": { min: 1, max: 4, note: "고양이 18.75mg/마리 SID" },
+  "codeine": { min: 0.1, max: 2 },
+  "colchicine": { min: 0.01, max: 0.03 },
+  "cyclosporin(사이폴엔)": { min: 5, max: 10 },
+  "cyclosporin(아토피카)": { min: 5, max: 10 },
+  "cyproheptadine orotate": { min: 0.1, max: 1.1 },
+  "danazol": { min: 5, max: 10 },
+  "digoxin": { min: 0.0025, max: 0.005, note: "치료역 좁음 — 혈중농도 모니터링" },
+  "diltiazem hydrochloride": { min: 0.5, max: 2.5 },
+  "doxycline": { min: 5, max: 10, note: "고양이: 투여 후 물/음식 (식도 협착)" },
+  "enalapril": { min: 0.25, max: 0.5 },
+  "enrofloxacin": { min: 5, max: 20, note: "고양이 5mg/kg/day 초과 금지 (망막 독성)" },
+  "famciclovir": { min: 30, max: 90, note: "고양이 허피스 용량" },
+  "famotidine": { min: 0.5, max: 1 },
+  "firocoxib": { min: 2.5, max: 5 },
+  "fluoxetine": { min: 0.5, max: 2 },
+  "furosemide": { min: 0.5, max: 4 },
+  "marbofloxacin": { min: 2, max: 5.5 },
+  "tamsulosin": { min: 0.004, max: 0.03 },
+  "telmisartan": { min: 0.5, max: 2 },
+  "theophylline": { min: 5, max: 25 },
+  "topiramate": { min: 2, max: 10 },
+  "torsemide": { min: 0.1, max: 0.6, note: "푸로세미드의 약 1/10 용량" },
+  "tramadol": { min: 1, max: 5 },
+  "tranexamic acid": { min: 10, max: 25 },
+  "trazodone": { min: 2, max: 10, note: "고양이 50~100mg/마리 (kg당 더 높음)" },
+  "trilostane": { min: 0.2, max: 3 },
+  "tylosin tartrate": { min: 5, max: 25 },
+  "UDCA": { min: 5, max: 15 },
+  "zonisamide": { min: 3, max: 10 },
+  "gabapentin": { min: 3, max: 20, note: "신경병증성 통증·내원 전 진정 시 더 높을 수 있음" },
+  "hydralazine": { min: 0.5, max: 3 },
+  "hydrochlorothiazide": { min: 1, max: 4 },
+  "imepitoin": { min: 10, max: 30 },
+  "itraconazole": { min: 5, max: 10 },
+  "leflunomide": { min: 1, max: 4 },
+  "levetiracetam": { min: 10, max: 30, note: "펄스 요법 시 60mg/kg" },
+  "levothyroxine (ug)": { min: 10, max: 22 },
+  "loperamide": { min: 0.08, max: 0.2, note: "MDR1 변이 견종(콜리 등) 주의" },
+  "meloxicam": { min: 0.025, max: 0.2, note: "유지 0.1mg/kg (개), 고양이는 더 낮게" },
+  "methimazole": { min: 0.1, max: 1, note: "고양이 1.25~2.5mg/마리 BID" },
+  "methocarbamol": { min: 15, max: 45 },
+  "metoclo-pramide": { min: 0.2, max: 0.5 },
+  "metronidazole": { min: 7.5, max: 25, note: "고용량 장기 투여 시 신경독성" },
+  "mirtazapine": { min: 0.2, max: 1, note: "고양이 1.88mg/마리" },
+  "misoprostol (ug)": { min: 2, max: 5 },
+  "mycophenolate(MMF)": { min: 8, max: 20 },
+  "nitrofurantoin": { min: 3, max: 5 },
+  "omeprazole": { min: 0.5, max: 1.5 },
+  "ondansetron": { min: 0.1, max: 1 },
+  "oxybutynin chloride": { min: 0.1, max: 0.3 },
+  "pentoxifylline": { min: 10, max: 25 },
+  "phenobarbital": { min: 1, max: 5 },
+  "phenoxybenzamine": { min: 0.2, max: 1 },
+  "pimobendan": { min: 0.1, max: 0.3 },
+  "piroxicam": { min: 0.2, max: 0.3 },
+  "prednisolone (PDS)": { min: 0.1, max: 2 },
+  "pregabalin": { min: 1, max: 4 },
+  "ramipril": { min: 0.1, max: 0.25 },
+  "rivaroxaban": { min: 0.5, max: 2 },
+  "sildenafil": { min: 0.5, max: 3 },
+  "spironolactone": { min: 1, max: 2 }
+};
+
+function getDoseRange(name) {
+  return (typeof DOSE_RANGES !== 'undefined' && DOSE_RANGES[name]) || null;
+}
+
+// null: 범위 정보 없음 / 'ok' / 'low' / 'high' / 'severe'(최대의 3배 초과 또는 최소의 1/3 미만 → 소수점 오기 의심)
+function getDoseStatus(name, dosage) {
+  const r = getDoseRange(name);
+  if (!r || isNaN(dosage)) return null;
+  if (dosage > r.max * 3 || dosage < r.min / 3) return 'severe';
+  if (dosage > r.max) return 'high';
+  if (dosage < r.min) return 'low';
+  return 'ok';
+}
