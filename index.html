@@ -127,27 +127,30 @@
   <section class="home-sec">
     <h2 class="home-sec-tt">바로가기</h2>
     <div class="mod-grid">
-      <a href="#" id="emrLink" class="mod" target="_blank" rel="noopener">
+      <a href="https://vetsync4.vetu1.com/" class="mod" target="_blank" rel="noopener">
         <span class="mod-ic alt" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg>
         </span>
         <span class="mod-txt">
           <span class="mod-tt">전자차트</span>
-          <span class="mod-ds">VetSync · 새 창에서 열림</span>
+          <span class="mod-ds">VetSync · 입원·처치 기록</span>
         </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>
+        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="새 창"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>
+      </a>
+
+      <a href="https://intolink.co.kr/plus/main" class="mod" target="_blank" rel="noopener">
+        <span class="mod-ic alt" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></svg>
+        </span>
+        <span class="mod-txt">
+          <span class="mod-tt">혈액검사·차트</span>
+          <span class="mod-ds">IntoLink · 검사 결과·주치의 기록</span>
+        </span>
+        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="새 창"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>
       </a>
     </div>
   </section>
 </main>
-
-<script>
-  // 전자차트(VetSync) 주소 — 여기만 바꾸면 됩니다.
-  const EMR_URL = '';
-  const emr = document.getElementById('emrLink');
-  if (EMR_URL) emr.href = EMR_URL;
-  else emr.addEventListener('click', e => { e.preventDefault(); alert('전자차트 주소가 아직 설정되지 않았습니다.'); });
-</script>
 
 </body>
 </html>
