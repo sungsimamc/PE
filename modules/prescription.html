@@ -40,6 +40,27 @@
 .del-btn { color: var(--muted); cursor: pointer; background: none; border: none; font-size: 16px; line-height: 1; padding: 0 4px; }
 .del-btn:hover { color: var(--alert); }
 
+/* 참고 용량 안내 · 경고 */
+.dose-hint {
+  display: none; margin-top: 10px; padding: 8px 12px; border-radius: var(--r);
+  font-size: 12px; line-height: 1.5; background: #F0F7FA; border: 1px solid #CFE3EA; color: var(--body-c);
+}
+.dose-hint.show { display: block; }
+.dose-hint.warn { background: #FFF8E1; border-color: #FFD54F; color: #7A4F00; }
+.dose-hint.danger { background: #FFEBEE; border-color: #EF9A9A; color: #B71C1C; font-weight: 600; }
+.dose-hint .dh-note { display: block; font-size: 11px; opacity: .85; margin-top: 2px; }
+.dose-flag { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+.dose-flag.warn { background: #FFF8E1; color: #7A4F00; border: 1px solid #FFD54F; }
+.dose-flag.danger { background: #FFEBEE; color: #B71C1C; border: 1px solid #EF9A9A; }
+.rx-item.is-warn { border-color: #FFD54F; }
+.rx-item.is-danger { border-color: #EF9A9A; background: #FFF5F5; }
+.dose-edit {
+  width: 64px; padding: 2px 6px; font-size: 12px; font-family: var(--mono);
+  border: 1px solid var(--hairline-dark); border-radius: 4px; background: var(--canvas); color: var(--ink);
+}
+.dose-edit:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(30,140,170,.12); }
+.rx-detail { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
 /* 상태 뱃지 */
 .badge-sync { font-size: 10px; background: #FFF4E5; border: 1px solid #FFE0B2; color: #E65100; padding: 2px 6px; border-radius: 4px; display: none; }
 .badge-sync.show { display: inline-block; }
@@ -236,6 +257,7 @@ PO for 5 days"></textarea>
           <input type="number" id="potency" step="0.001" placeholder="0.0" style="width: 100%;">
         </div>
       </div>
+      <div id="doseHint" class="dose-hint" role="status"></div>
 
       <div class="er" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; align-items: start;">
         <div class="pt-field">
@@ -504,6 +526,7 @@ drugSearchInput.addEventListener('input', function() {
   if (!val) { 
       suggestionBox.style.display = 'none'; 
       resetInputs();
+      updateDoseHint();
       return; 
   }
 
@@ -518,6 +541,7 @@ drugSearchInput.addEventListener('input', function() {
   }
 
   hideGradeSelector();
+  updateDoseHint();
 
   // 자동완성 로직
   if(typeof DRUG_DB !== 'undefined') {
@@ -557,6 +581,7 @@ drugSearchInput.addEventListener('input', function() {
             
             suggestionBox.style.display = 'none';
             showGradeSelector(drug);
+            updateDoseHint();
           });
           suggestionBox.appendChild(div);
         });
@@ -565,6 +590,42 @@ drugSearchInput.addEventListener('input', function() {
       }
   }
 });
+
+// ── 참고 용량 안내 ──
+function doseUnitOf(name) {
+  const n = name.toLowerCase();
+  if (n.includes('bromeline') || n.includes('bease')) return 'T/kg';
+  return name.includes('(ug)') ? 'ug/kg' : 'mg/kg';
+}
+
+function doseWarningText(name, dosage) {
+  const r = getDoseRange(name);
+  const st = getDoseStatus(name, dosage);
+  if (!r || !st || st === 'ok') return '';
+  const u = doseUnitOf(name);
+  const range = `${r.min}~${r.max} ${u}`;
+  if (st === 'severe') return `${dosage} ${u}: 참고 범위(${range})와 차이가 매우 큽니다. 소수점·단위 오기 가능성`;
+  return `${dosage} ${u}: 참고 범위(${range})보다 ${st === 'high' ? '높음' : '낮음'}`;
+}
+
+function updateDoseHint() {
+  const hint = document.getElementById('doseHint');
+  const name = drugSearchInput.value.trim();
+  const r = getDoseRange(name);
+  hint.className = 'dose-hint';
+  if (!r) { hint.innerHTML = ''; return; }
+  const dosage = parseFloat(document.getElementById('dosage').value);
+  const st = getDoseStatus(name, dosage);
+  const u = doseUnitOf(name);
+  const msg = (st && st !== 'ok')
+    ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
+    : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
+  hint.innerHTML = msg + (r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
+  hint.classList.add('show');
+  if (st === 'severe') hint.classList.add('danger');
+  else if (st === 'high' || st === 'low') hint.classList.add('warn');
+}
+document.getElementById('dosage').addEventListener('input', updateDoseHint);
 
 function resetInputs() {
     document.getElementById('dosage').disabled = false;
@@ -698,6 +759,16 @@ function addDrug() {
     return;
   }
 
+  const warnText = doseWarningText(name, dosage);
+  if (warnText) {
+    const severe = getDoseStatus(name, dosage) === 'severe';
+    const msg = (severe ? '⛔ 용량을 다시 확인하세요\n\n' : '⚠ 용량 확인\n\n') + `${name}\n${warnText}\n\n그래도 추가하시겠습니까?`;
+    if (!confirm(msg)) {
+      document.getElementById('dosage').focus();
+      return;
+    }
+  }
+
   prescribedDrugs.push({ name, dosage, potency, freq, timing, grade: grade || null });
 
   // 추가 완료 후 UI 초기화
@@ -706,8 +777,18 @@ function addDrug() {
   document.getElementById('potency').value = "";
   resetInputs();
   hideGradeSelector();
+  updateDoseHint();
   drugSearchInput.focus();
 
+  render();
+}
+
+function updateDosage(index, value) {
+  const v = parseFloat(value);
+  const drug = prescribedDrugs[index];
+  if (!drug) return;
+  if (isNaN(v) || v <= 0) { render(); return; }
+  drug.dosage = v;
   render();
 }
 
@@ -775,7 +856,7 @@ function render() {
         let multiplier = hasSid ? days : days * fNum;
         totalRaw = unitT * multiplier;
         finalQty = calculateFinalQty(totalRaw);
-        listDetailText = `${drug.dosage}T/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
+        listDetailText = `T/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
         outputLine = `${drug.name} ${gradeTag}${drug.dosage}T/kg ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${finalQty}T(${Number(totalRaw.toFixed(2))})`;
     } else {
         const unitT = (weight * drug.dosage) / drug.potency;
@@ -783,16 +864,30 @@ function render() {
         let multiplier = hasSid ? days : days * fNum;
         totalRaw = unitT * multiplier;
         finalQty = calculateFinalQty(totalRaw);
-        listDetailText = `${drug.dosage}${unit}/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
+        listDetailText = `${unit}/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
         outputLine = `${drug.name} ${gradeTag}${drug.dosage}${unit}/kg ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${finalQty}T/${drug.potency}${unit}(${Number(totalRaw.toFixed(2))})`;
     }
 
+    const st = getDoseStatus(drug.name, drug.dosage);
+    const warnText = doseWarningText(drug.name, drug.dosage);
+    const flagCls = st === 'severe' ? 'danger' : 'warn';
+    const flagHtml = warnText
+      ? `<span class="dose-flag ${flagCls}" title="${escapeHtml(warnText)}">${st === 'severe' ? '용량 재확인' : (st === 'high' ? '용량 높음' : '용량 낮음')}</span>`
+      : '';
+
     listHtml += `
-      <div class="rx-item">
+      <div class="rx-item${warnText ? ' is-' + flagCls : ''}">
         <div class="rx-item-top">
           <div>
             <div class="rx-name">${escapeHtml(drug.name)}${drug.grade ? ` <span style="font-size:10px; font-weight:500; padding:1px 5px; border-radius:3px; background:${drug.grade === '정품' ? '#E8F5E9' : '#FFF3E0'}; color:${drug.grade === '정품' ? '#2E7D32' : '#E65100'}; border:1px solid ${drug.grade === '정품' ? '#A5D6A7' : '#FFCC80'};">${drug.grade}</span>` : ''}</div>
-            <div class="rx-detail">${listDetailText}</div>
+            <div class="rx-detail">
+              <input type="number" class="dose-edit" value="${drug.dosage}" step="any" min="0"
+                aria-label="${escapeHtml(drug.name)} 용량"
+                onchange="updateDosage(${index}, this.value)"
+                onkeydown="if(event.key==='Enter'){this.blur();}">
+              <span>${listDetailText}</span>${flagHtml}
+            </div>
+            ${warnText ? `<div class="rx-detail" style="color:${st === 'severe' ? '#B71C1C' : '#7A4F00'};">⚠ ${escapeHtml(warnText)}</div>` : ''}
           </div>
           <div style="display:flex; align-items:center; gap:12px;">
             <span style="font-size:16px; font-weight:700; color:var(--primary);">${finalQty}<small style="font-size:11px; margin-left:2px;">T</small></span>
