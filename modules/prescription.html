@@ -20,7 +20,7 @@
 }
 .ac-item { padding: 10px 12px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--hairline); }
 .ac-item:last-child { border-bottom: none; }
-.ac-item:hover { background: var(--surface-soft); color: var(--primary); }
+.ac-item:hover, .ac-item.active { background: var(--surface-soft); color: var(--primary); }
 .ac-item strong { color: var(--ink); }
 
 /* 처방 목록 */
@@ -200,7 +200,7 @@ PO for 5 days"></textarea>
     <span class="pt-label">기본 정보</span>
     <div class="pt-field">
       <label>환자명 (선택)</label>
-      <input type="text" id="ptName" placeholder="환자명" autocomplete="off" style="min-width:70px;">
+      <input type="text" id="ptName" placeholder="환자명" autocomplete="off" oninput="render()" style="min-width:70px;">
     </div>
     <div class="pt-field">
       <label>체중 (kg)</label>
@@ -295,13 +295,17 @@ PO for 5 days"></textarea>
   <span class="bot-stat" id="botStat">대기 중</span>
   <div class="btn-row">
     <button class="btn btn-ghost btn-d" onclick="clearAll()">전체 삭제</button>
-    <button class="btn btn-ghost" onclick="copyToClipboard()">복사</button>
+    <button class="btn btn-ghost" id="copyBtn" onclick="copyToClipboard()">복사</button>
     <button class="btn btn-p" id="sendBtn" onclick="sendToSlack()">Slack 전송</button>
   </div>
 </div>
 
 <script>
 let prescribedDrugs = [];
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 // ════════════════════════════════════════════
 // 기존 처방 불러오기 — 섹션 토글
@@ -330,6 +334,23 @@ function parsePrescriptionText(rawText) {
     /^\[동일약/ // 파싱할 때 이 문구는 무시하도록 추가
   ];
 
+  // 환자 정보 (예: "엘리 / 7.5kg" 또는 "7.5kg"), 처방 일수 (예: "PO for 5 days")
+  const meta = { ptName: '', weight: null, days: null };
+  lines.forEach(line => {
+    let m = line.match(/^(.*?)\s*\/\s*([\d.]+)\s*kg$/i);
+    if (m) { meta.ptName = m[1].trim(); meta.weight = parseFloat(m[2]); return; }
+    m = line.match(/^([\d.]+)\s*kg$/i);
+    if (m) { meta.weight = parseFloat(m[1]); return; }
+    m = line.match(/^PO\s+for\s+(\d+)\s*days?/i);
+    if (m) meta.days = parseInt(m[1]);
+  });
+
+  // 출력 시 붙는 [정품]/[가품] 태그 분리
+  const splitGrade = (rawName) => {
+    const g = rawName.match(/^(.+?)\s*\[(정품|가품)\]$/);
+    return g ? { name: g[1].trim(), grade: g[2] } : { name: rawName.trim(), grade: null };
+  };
+
   const normalRegex = /^(.+?)\s+([\d.]+)(mg|ug)\/kg\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T\/([\d.]+)(mg|ug)(?:\([\d.]+\))?$/i;
   // T/kg 포맷을 통합 처리하기 위한 정규식 (Bease, Bromeline 등)
   const tPerKgRegex = /^(.+?)\s+([\d.]+)T\/kg\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T(?:\([\d.]+\))?$/i;
@@ -339,9 +360,11 @@ function parsePrescriptionText(rawText) {
 
     let match = line.match(normalRegex);
     if (match) {
-      const [, name, dosage, dosageUnit, freq, timing, potency, potencyUnit] = match;
+      const [, rawName, dosage, dosageUnit, freq, timing, potency, potencyUnit] = match;
+      const { name, grade } = splitGrade(rawName);
       drugs.push({
-        name: name.trim(),
+        name,
+        grade,
         dosage: parseFloat(dosage),
         potency: parseFloat(potency),
         freq: freq.toUpperCase(),
@@ -352,9 +375,11 @@ function parsePrescriptionText(rawText) {
 
     match = line.match(tPerKgRegex);
     if (match && (line.toLowerCase().includes('bease') || line.toLowerCase().includes('bromeline'))) {
-      const [, name, dosage, freq, timing] = match;
+      const [, rawName, dosage, freq, timing] = match;
+      const { name, grade } = splitGrade(rawName);
       drugs.push({
-        name: name.trim(),
+        name,
+        grade,
         dosage: parseFloat(dosage),
         potency: 1, // dummy
         freq: freq.toUpperCase(),
@@ -368,7 +393,7 @@ function parsePrescriptionText(rawText) {
     }
   });
 
-  return { drugs, errors };
+  return { drugs, errors, meta };
 }
 
 function parseAndImport() {
@@ -387,7 +412,7 @@ function parseAndImport() {
     return;
   }
 
-  const { drugs, errors } = parsePrescriptionText(raw);
+  const { drugs, errors, meta } = parsePrescriptionText(raw);
 
   if (drugs.length === 0) {
     let msg = '인식 가능한 약물을 찾지 못했습니다.\n이 프로그램에서 생성한 처방전 텍스트인지 확인해주세요.';
@@ -399,7 +424,7 @@ function parseAndImport() {
   }
 
   drugs.forEach(newDrug => {
-    const existingIdx = prescribedDrugs.findIndex(d => d.name === newDrug.name);
+    const existingIdx = prescribedDrugs.findIndex(d => d.name === newDrug.name && d.potency === newDrug.potency);
     if (existingIdx >= 0) {
       prescribedDrugs[existingIdx] = newDrug;
     } else {
@@ -407,7 +432,18 @@ function parseAndImport() {
     }
   });
 
-  titleEl.textContent = `✓ ${drugs.length}개 약물 인식 — 체중·일수를 확인 후 재계산됩니다`;
+  const filled = [];
+  const setIfEmpty = (id, val, label) => {
+    const el = document.getElementById(id);
+    if (val !== null && val !== '' && !el.value) { el.value = val; filled.push(label); }
+  };
+  setIfEmpty('ptName', meta.ptName, '환자명');
+  setIfEmpty('weight', meta.weight, '체중');
+  setIfEmpty('days', meta.days, '일수');
+
+  titleEl.textContent = `✓ ${drugs.length}개 약물 인식` +
+    (filled.length ? ` · ${filled.join('·')} 자동 입력` : '') +
+    ` — 체중·일수를 확인하세요`;
 
   let previewHtml = '';
   drugs.forEach(d => {
@@ -425,8 +461,8 @@ function parseAndImport() {
     previewHtml += `
       <div class="import-drug-row">
         <div>
-          <div class="import-drug-name">${d.name}</div>
-          <div class="import-drug-detail">${detailStr}</div>
+          <div class="import-drug-name">${escapeHtml(d.name)}${d.grade ? ` [${d.grade}]` : ''}</div>
+          <div class="import-drug-detail">${escapeHtml(detailStr)}</div>
         </div>
         <div class="import-drug-status">추가됨 ✓</div>
       </div>
@@ -500,7 +536,7 @@ drugSearchInput.addEventListener('input', function() {
               potencyDisplay = 'T/kg 입력';
           }
           
-          div.innerHTML = `<strong>${drug.name}</strong> (${potencyDisplay})`;
+          div.innerHTML = `<strong>${escapeHtml(drug.name)}</strong> (${potencyDisplay})`;
           div.addEventListener('click', function() {
             drugSearchInput.value = drug.name;
             const nLower = drug.name.toLowerCase();
@@ -539,6 +575,36 @@ function resetInputs() {
 
 document.addEventListener('click', function(e) {
   if (e.target !== drugSearchInput) suggestionBox.style.display = 'none';
+});
+
+// 자동완성 키보드 조작: ↑/↓ 이동, Enter 선택, Esc 닫기
+let acIndex = -1;
+drugSearchInput.addEventListener('input', () => { acIndex = -1; });
+drugSearchInput.addEventListener('keydown', function(e) {
+  const items = suggestionBox.querySelectorAll('.ac-item');
+  const open = suggestionBox.style.display === 'block' && items.length > 0;
+  if (e.key === 'ArrowDown' && open) {
+    e.preventDefault(); acIndex = (acIndex + 1) % items.length;
+  } else if (e.key === 'ArrowUp' && open) {
+    e.preventDefault(); acIndex = (acIndex - 1 + items.length) % items.length;
+  } else if (e.key === 'Enter' && open) {
+    e.preventDefault(); items[acIndex >= 0 ? acIndex : 0].click();
+    acIndex = -1;
+    const next = document.getElementById('dosage');
+    next.focus(); next.select();
+    return;
+  } else if (e.key === 'Escape') {
+    suggestionBox.style.display = 'none'; acIndex = -1; return;
+  } else { return; }
+  items.forEach((it, i) => it.classList.toggle('active', i === acIndex));
+  if (items[acIndex]) items[acIndex].scrollIntoView({ block: 'nearest' });
+});
+
+// 용량/역가 칸에서 Enter → 바로 리스트에 추가
+['dosage', 'potency'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addDrug(); }
+  });
 });
 
 // ── 정품/가품 선택 UI 제어 ──
@@ -725,7 +791,7 @@ function render() {
       <div class="rx-item">
         <div class="rx-item-top">
           <div>
-            <div class="rx-name">${drug.name}${drug.grade ? ` <span style="font-size:10px; font-weight:500; padding:1px 5px; border-radius:3px; background:${drug.grade === '정품' ? '#E8F5E9' : '#FFF3E0'}; color:${drug.grade === '정품' ? '#2E7D32' : '#E65100'}; border:1px solid ${drug.grade === '정품' ? '#A5D6A7' : '#FFCC80'};">${drug.grade}</span>` : ''}</div>
+            <div class="rx-name">${escapeHtml(drug.name)}${drug.grade ? ` <span style="font-size:10px; font-weight:500; padding:1px 5px; border-radius:3px; background:${drug.grade === '정품' ? '#E8F5E9' : '#FFF3E0'}; color:${drug.grade === '정품' ? '#2E7D32' : '#E65100'}; border:1px solid ${drug.grade === '정품' ? '#A5D6A7' : '#FFCC80'};">${drug.grade}</span>` : ''}</div>
             <div class="rx-detail">${listDetailText}</div>
           </div>
           <div style="display:flex; align-items:center; gap:12px;">
@@ -759,11 +825,21 @@ function render() {
 function copyToClipboard() {
   const text = document.getElementById('outputText').value;
   if (!text) { alert('복사할 내용이 없습니다.'); return; }
-  document.getElementById('outputText').select();
-  document.execCommand('copy');
-  const btn = event.target;
-  btn.textContent = '복사됨 ✓';
-  setTimeout(() => btn.textContent = '복사', 1500);
+  const btn = document.getElementById('copyBtn');
+  const done = () => {
+    btn.textContent = '복사됨 ✓';
+    setTimeout(() => btn.textContent = '복사', 1500);
+  };
+  const fallback = () => {
+    document.getElementById('outputText').select();
+    document.execCommand('copy');
+    done();
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else {
+    fallback();
+  }
 }
 
 /**
@@ -814,6 +890,8 @@ async function sendToSlack() {
 
   const btn = document.getElementById('sendBtn');
   const botStat = document.getElementById('botStat');
+  if (btn.disabled) return;
+  btn.disabled = true;
 
   btn.classList.add('btn-sending');
   botStat.textContent = '기록 및 전송 중...';
@@ -850,6 +928,7 @@ async function sendToSlack() {
     botStat.style.color = '#e74c3c';
   } finally {
     btn.classList.remove('btn-sending');
+    btn.disabled = false;
   }
 }
 </script>
