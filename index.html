@@ -2,8 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>24시 성심동물메디컬센터</title>
 
 <link rel="apple-touch-icon" href="로고_사진.png">
@@ -11,140 +10,59 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="성심EMR">
-<meta name="theme-color" content="#1E8CAA">
 
 <link rel="stylesheet" href="css/common.css">
 
 <style>
-  /* ── 홈 화면 ── */
-  body { background: var(--surface-soft); }
-
-  .home-top {
-    background: var(--canvas); border-bottom: 1px solid var(--hairline);
-    padding: 0 max(20px, env(safe-area-inset-left));
+  /* 홈 화면 전용 레이아웃 */
+  .hub-container { padding: 40px 20px; max-width: 600px; margin: 0 auto; }
+  .hub-header { text-align: center; margin-bottom: 40px; }
+  .hub-logo { width: 120px; margin-bottom: 16px; }
+  .hub-title { font-size: 20px; font-weight: 600; color: var(--ink); }
+  
+  /* 메뉴 그리드: 항목이 2개이므로 깔끔하게 배치 */
+  .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .menu-card { 
+    background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r); 
+    padding: 32px 16px; text-align: center; text-decoration: none; color: var(--ink);
+    transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 12px;
   }
-  .home-top-in {
-    max-width: 880px; margin: 0 auto; height: 64px;
-    display: flex; align-items: center; gap: 12px;
+  .menu-card:hover { border-color: var(--primary); box-shadow: 0 4px 12px rgba(30,140,170,0.1); transform: translateY(-2px); }
+  .menu-icon { font-size: 32px; }
+  .menu-title { font-size: 15px; font-weight: 600; }
+  
+  /* 모바일 대응 */
+  @media(max-width: 400px) {
+    .menu-grid { grid-template-columns: 1fr; }
   }
-  .home-top img { height: 40px; width: auto; }
-  .home-brand { display: flex; flex-direction: column; line-height: 1.25; }
-  .home-brand strong { font-size: 16px; font-weight: 600; color: var(--ink); }
-  .home-brand span { font-size: 12px; color: var(--muted); }
-
-  .home { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; }
-  .home-sec + .home-sec { margin-top: 28px; }
-  .home-sec-tt {
-    font-size: 12px; font-weight: 600; color: var(--muted);
-    letter-spacing: .04em; margin-bottom: 10px;
-  }
-
-  .mod-grid {
-    display: grid; gap: 12px;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  }
-  .mod {
-    background: var(--canvas); border: 1px solid var(--hairline); border-radius: 12px;
-    padding: 16px 18px; min-height: 84px;
-    display: flex; align-items: center; gap: 14px;
-    text-decoration: none; color: var(--ink);
-    transition: border-color .15s, box-shadow .15s, transform .15s;
-  }
-  .mod:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(30,140,170,.10); }
-  .mod:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .mod:active { transform: translateY(1px); }
-
-  .mod-ic {
-    width: 48px; height: 48px; border-radius: 12px; flex: none;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--primary-light); color: #17758F;
-  }
-  .mod-ic svg { width: 26px; height: 26px; }
-  .mod-ic.alt { background: var(--alert-light); color: #C4000A; }
-
-  .mod-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .mod-tt { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-  .mod-tag {
-    font-size: 10.5px; font-weight: 600; color: var(--muted);
-    border: 1px solid var(--hairline-dark); border-radius: 4px; padding: 0 5px; line-height: 16px;
-  }
-  .mod-go { width: 18px; height: 18px; color: var(--hairline-dark); flex: none; }
-  .mod:hover .mod-go { color: var(--primary); }
 </style>
 </head>
 <body>
 
-<header class="home-top">
-  <div class="home-top-in">
-    <img src="로고_사진.png" alt="">
-    <div class="home-brand">
-      <strong>24시 성심동물메디컬센터</strong>
-      <span>업무 도구</span>
-    </div>
+<div class="hub-container">
+  <div class="hub-header">
+    <img src="로고_사진.png" alt="성심동물의료센터" class="hub-logo">
+    <!-- 수정된 부분: 중복된 <h1> 태그와 괄호 오타를 수정함 -->
+    <h1 class="hub-title">24시 성심동물메디컬센터</h1>
   </div>
-</header>
 
-<main class="home">
-  <section class="home-sec">
-    <h2 class="home-sec-tt">진료</h2>
-    <div class="mod-grid">
-      <a href="handoff/" class="mod">
-        <span class="mod-ic" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></svg>
-        </span>
-        <span class="mod-txt">
-          <span class="mod-tt">입원환자 인계 <span class="mod-tag">비밀번호</span></span>
-        </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
-
-      <a href="modules/prescription.html" class="mod">
-        <span class="mod-ic" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5l-7-7a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7z"/><path d="M8.5 8.5l7 7"/></svg>
-        </span>
-        <span class="mod-txt">
-          <span class="mod-tt">처방전 발행</span>
-        </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
-
-      <a href="modules/physical_exam.html" class="mod">
-        <span class="mod-ic" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg>
-        </span>
-        <span class="mod-txt">
-          <span class="mod-tt">신체검사</span>
-        </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
-    </div>
-  </section>
-
-  <section class="home-sec">
-    <h2 class="home-sec-tt">바로가기</h2>
-    <div class="mod-grid">
-      <a href="https://vetsync4.vetu1.com/" class="mod" target="_blank" rel="noopener">
-        <span class="mod-ic alt" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg>
-        </span>
-        <span class="mod-txt">
-          <span class="mod-tt">전자차트</span>
-        </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="새 창"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>
-      </a>
-
-      <a href="https://intolink.co.kr/plus/main" class="mod" target="_blank" rel="noopener">
-        <span class="mod-ic alt" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></svg>
-        </span>
-        <span class="mod-txt">
-          <span class="mod-tt">혈액검사·차트</span>
-        </span>
-        <svg class="mod-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="새 창"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>
-      </a>
-    </div>
-  </section>
-</main>
+  <div class="menu-grid">
+    <a href="modules/physical_exam.html" class="menu-card">
+      <span class="menu-icon">🩺</span>
+      <span class="menu-title">신체검사</span>
+    </a>
+    
+    <a href="modules/prescription.html" class="menu-card">
+      <span class="menu-icon">💊</span>
+      <span class="menu-title">처방전 발행</span>
+    </a>
+    
+    <a href="modules/feed_calculator.html" class="menu-card">
+      <span class="menu-icon">🍽️</span>
+      <span class="menu-title">사료 계산기</span>
+    </a>
+  </div>
+</div>
 
 </body>
 </html>
