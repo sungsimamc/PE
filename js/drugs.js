@@ -165,6 +165,36 @@ const DOSE_RANGES = {
   "spironolactone": { min: 1, max: 2 }
 };
 
+// ════════════════════════════════════════════
+// 평소 자주 쓰는 용량 (약물 선택 시 용량 칸에 자동 입력)
+// ════════════════════════════════════════════
+// - 출처: Google Sheets '처방전'(이 프로그램 Slack 전송 기록) 758줄, 2026-05-17 ~ 2026-12-06
+// - 같은 환자의 재처방은 1번으로 셈 (환자 수 기준)
+// - 넣은 기준: 처방 환자 6마리 이상 + 가장 많이 쓴 용량이 75% 이상
+// - 뺀 약 (용량이 환자마다 많이 다름): gabapentin, UDCA, silymarin, pimobendan, PDS,
+//   furosemide, spironolactone, trilostane, enalapril, amlodipine, cephalexin, doxycline,
+//   theophylline, omeprazole, phenobarbital, cerenia, acetylcysteine 등
+// - 뺀 약 (처방 건수 적음, 환자 5마리 이하): codeine, pregabalin, marbofloxacin 등
+// - n: 처방 환자 수, pct: 이 용량을 쓴 비율(%) — 화면 안내문에 표시
+// - 단위는 mg/kg (Bease·Bromeline은 T/kg)
+const COMMON_DOSES = {
+  "Bromeline":       { dose: 0.05, n: 58, pct: 80 },
+  "C.pheniramine":   { dose: 0.2,  n: 34, pct: 88 },
+  "AMC":             { dose: 12.5, n: 26, pct: 100 },
+  "metoclo-pramide": { dose: 0.3,  n: 26, pct: 100 },
+  "famotidine":      { dose: 0.5,  n: 24, pct: 100 },
+  "Bease":           { dose: 0.05, n: 14, pct: 100 },
+  "trazodone":       { dose: 3,    n: 9,  pct: 78 },
+  "bromhexin":       { dose: 1,    n: 8,  pct: 88 },
+  "entresto":        { dose: 5,    n: 8,  pct: 100 },
+  "metronidazole":   { dose: 10,   n: 8,  pct: 75 },
+  "methocarbamol":   { dose: 20,   n: 6,  pct: 100 }
+};
+
+function getCommonDose(name) {
+  return (typeof COMMON_DOSES !== 'undefined' && COMMON_DOSES[name]) || null;
+}
+
 function getDoseRange(name) {
   return (typeof DOSE_RANGES !== 'undefined' && DOSE_RANGES[name]) || null;
 }
