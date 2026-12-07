@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="../css/common.css">
 <script src="../js/api.js"></script>
 <script src="../js/drugs.js"></script>
+<script src="../js/med_guide.js"></script>
 
 <style>
 /* Design (2026-12-07): awesome-design-md의 Notion DESIGN.md를 바탕으로 병원 로고 톤에 맞춤.
@@ -185,6 +186,10 @@ textarea.mi { height: auto; padding: 10px 12px; line-height: 1.6; }
 .out-title { font-size: 12px; font-weight: 500; color: var(--slate); }
 .out-chk { font-size: 13px; font-weight: 500; color: var(--body-c); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .out-chk input { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
+#guideText { min-height: 260px; font-size: 13px; background: var(--canvas); color: var(--ink); border-color: var(--hairline); }
+.btn-sm { height: 30px; padding: 0 12px; font-size: 13px; }
+.draft-tag { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+  background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
 #outputText { min-height: 140px; font-size: 13px; background: var(--surface-soft); color: var(--ink); border-color: var(--hairline); }
 
 /* 상태 뱃지 */
@@ -372,6 +377,14 @@ PO for 5 days"></textarea>
           </label>
         </div>
         <textarea id="outputText" class="mi" readonly></textarea>
+      </div>
+
+      <div class="out-wrap">
+        <div class="out-head">
+          <div class="out-title">복약지도 (EMR 복약지도 칸 붙여넣기용)<span id="guideDraft" class="draft-tag">초안 · 원장 검토 전</span></div>
+          <button class="btn btn-sm" id="copyGuideBtn" onclick="copyGuide()">복약지도 복사</button>
+        </div>
+        <textarea id="guideText" class="mi" readonly placeholder="약을 추가하면 보호자용 안내문이 자동으로 만들어집니다."></textarea>
       </div>
     </div>
   </div>
@@ -913,6 +926,7 @@ function render() {
   if (prescribedDrugs.length === 0) {
     listDiv.innerHTML = '<div class="rx-empty">처방된 약물이 없습니다.</div>';
     outputDiv.value = "";
+    renderGuide();
     badge.classList.remove('show');
     return;
   }
@@ -998,20 +1012,36 @@ function render() {
   }
 
   outputDiv.value = textOutput;
+  renderGuide();
   document.getElementById('botStat').textContent = '계산 완료';
 }
 
+// 보호자용 복약지도 (js/med_guide.js)
+function renderGuide() {
+  const el = document.getElementById('guideText');
+  if (!el || typeof buildMedGuideText !== 'function') return;
+  document.getElementById('guideDraft').style.display = (typeof MED_GUIDE_DRAFT !== 'undefined' && MED_GUIDE_DRAFT) ? '' : 'none';
+  el.value = buildMedGuideText(prescribedDrugs, {
+    ptName: document.getElementById('ptName').value.trim(),
+    days: parseInt(document.getElementById('days').value) || 0
+  });
+}
+
+function copyGuide() { copyText('guideText', 'copyGuideBtn', '복약지도 복사'); }
+
 // 5. 복사 및 전송
-function copyToClipboard() {
-  const text = document.getElementById('outputText').value;
+function copyToClipboard() { copyText('outputText', 'copyBtn', '복사'); }
+
+function copyText(srcId, btnId, label) {
+  const text = document.getElementById(srcId).value;
   if (!text) { alert('복사할 내용이 없습니다.'); return; }
-  const btn = document.getElementById('copyBtn');
+  const btn = document.getElementById(btnId);
   const done = () => {
     btn.textContent = '복사됨 ✓';
-    setTimeout(() => btn.textContent = '복사', 1500);
+    setTimeout(() => btn.textContent = label, 1500);
   };
   const fallback = () => {
-    document.getElementById('outputText').select();
+    document.getElementById(srcId).select();
     document.execCommand('copy');
     done();
   };
