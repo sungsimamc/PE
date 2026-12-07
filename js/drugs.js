@@ -191,6 +191,16 @@ const COMMON_DOSES = {
   "methocarbamol":   { dose: 20,   n: 6,  pct: 100 }
 };
 
+// ════════════════════════════════════════════
+// 물약 (가루약과 따로 처방 — 1회 mL/Head, 총 mL, 주사기)
+// ════════════════════════════════════════════
+// ko: 출력 머리줄(예: "2. 스멕타"), en: 처방 줄(예: "smect 5ml/Head BID").
+// 여기 없는 물약도 이름을 직접 쳐서 처방할 수 있다.
+const LIQUID_DB = [
+  { ko: "스멕타", en: "smect" },
+  { ko: "알마겔", en: "almagel" }
+];
+
 function getCommonDose(name) {
   return (typeof COMMON_DOSES !== 'undefined' && COMMON_DOSES[name]) || null;
 }

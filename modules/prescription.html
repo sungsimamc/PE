@@ -68,6 +68,9 @@ body { background: var(--bg); color: var(--body-c); font-family: var(--sans); fo
 .sc-bar { display: none; }
 .sc-tt { font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -0.1px; }
 .sc-sub { display: none; }
+.sc-note { font-size: 12px; color: var(--muted); margin-left: auto; }
+.rx-group { font-size: 12px; font-weight: 600; color: var(--slate); margin: 4px 2px 0; }
+.liq-sel { height: 30px; padding: 0 6px; font-size: 13px; font-family: var(--sans); border: 1px solid var(--hairline-dark); border-radius: 6px; background: var(--canvas); color: var(--ink); }
 .sc-body { padding: 16px 20px 20px; gap: 14px; }
 
 /* 기본 정보 */
@@ -359,6 +362,51 @@ PO for 5 days"></textarea>
 
   <div class="sc">
     <div class="sc-hdr">
+      <div class="sc-tt">물약 추가</div>
+      <span class="sc-note">가루약과 따로 나갑니다</span>
+    </div>
+    <div class="sc-body">
+      <div class="er">
+        <label class="el" for="liqSearch">물약</label>
+        <div class="ac-wrap">
+          <input type="text" class="mi" id="liqSearch" placeholder="물약 이름 (예: 스멕타, 알마겔)" autocomplete="off">
+          <div id="liqSuggest" class="ac-list"></div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="pt-field">
+          <label for="liqMl">1회 용량 (mL/Head)</label>
+          <input type="number" id="liqMl" step="0.1" min="0" placeholder="0.0" oninput="updateLiquidPreview()">
+        </div>
+        <div class="pt-field">
+          <label for="liqFreq">투약 횟수</label>
+          <select id="liqFreq" onchange="updateLiquidPreview()">
+            <option value="BID">BID (1일 2회)</option>
+            <option value="SID">SID (1일 1회)</option>
+            <option value="TID">TID (1일 3회)</option>
+          </select>
+        </div>
+        <div class="pt-field">
+          <label for="liqDays">일수</label>
+          <input type="number" id="liqDays" min="1" placeholder="처방 일수" oninput="updateLiquidPreview()">
+        </div>
+        <div class="pt-field">
+          <label for="liqSyringe">주사기</label>
+          <select id="liqSyringe" onchange="this.dataset.manual='1'">
+            <option value="1">1cc</option>
+            <option value="3">3cc</option>
+            <option value="5" selected>5cc</option>
+            <option value="10">10cc</option>
+          </select>
+        </div>
+      </div>
+      <div id="liqPreview" class="dose-hint" role="status"></div>
+      <button class="btn btn-p btn-add" onclick="addLiquid()">+ 물약 추가</button>
+    </div>
+  </div>
+
+  <div class="sc">
+    <div class="sc-hdr">
       <div class="sc-tt">처방 목록 및 결과</div>
       <span id="syncBadge" class="badge-sync">SID 동기화 적용됨</span>
     </div>
@@ -453,7 +501,34 @@ function parsePrescriptionText(rawText) {
   // T/kg 포맷을 통합 처리하기 위한 정규식 (Bease, Bromeline 등)
   const tPerKgRegex = /^(.+?)\s+([\d.]+)T\/kg\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T(?:\([\d.]+\))?$/i;
 
+  // 물약 블록: "2. 스멕타" / "smect 5ml/Head BID [for 5 days]" / "총 30ml" / "5cc 주사기"
+  const liquids = [];
+  let liqHeader = '';
+  const liqRegex = /^(.+?)\s+([\d.]+)\s*ml\/Head\s+(BID|SID|TID)(?:\s+for\s+(\d+)\s*days?)?$/i;
+
   lines.forEach((line, idx) => {
+    let m = line.match(/^\d+\.\s*(.+)$/);
+    if (m) { liqHeader = m[1].trim(); return; }
+    m = line.match(liqRegex);
+    if (m) {
+      const known = findLiquid(m[1]) || findLiquid(liqHeader);
+      liquids.push({
+        ko: liqHeader || (known ? known.ko : m[1].trim()),
+        en: m[1].trim(),
+        ml: parseFloat(m[2]),
+        freq: m[3].toUpperCase(),
+        days: m[4] ? parseInt(m[4]) : null,
+        syringe: pickSyringe(parseFloat(m[2])),
+        total: null
+      });
+      liqHeader = '';
+      return;
+    }
+    m = line.match(/^총\s*([\d.]+)\s*ml$/i);
+    if (m) { if (liquids.length) liquids[liquids.length - 1].total = parseFloat(m[1]); return; }
+    m = line.match(/^(\d+)\s*cc\s*주사기$/i);
+    if (m) { if (liquids.length) liquids[liquids.length - 1].syringe = parseInt(m[1]); return; }
+
     if (skipPatterns.some(p => p.test(line))) return;
 
     let match = line.match(normalRegex);
@@ -491,7 +566,7 @@ function parsePrescriptionText(rawText) {
     }
   });
 
-  return { drugs, errors, meta };
+  return { drugs, errors, meta, liquids };
 }
 
 function parseAndImport() {
@@ -510,9 +585,9 @@ function parseAndImport() {
     return;
   }
 
-  const { drugs, errors, meta } = parsePrescriptionText(raw);
+  const { drugs, errors, meta, liquids } = parsePrescriptionText(raw);
 
-  if (drugs.length === 0) {
+  if (drugs.length === 0 && liquids.length === 0) {
     let msg = '인식 가능한 약물을 찾지 못했습니다.\n이 프로그램에서 생성한 처방전 텍스트인지 확인해주세요.';
     if (errors.length > 0) msg += '\n\n파싱 실패 줄:\n' + errors.join('\n');
     errorBox.textContent = msg;
@@ -539,7 +614,17 @@ function parseAndImport() {
   setIfEmpty('weight', meta.weight, '체중');
   setIfEmpty('days', meta.days, '일수');
 
-  titleEl.textContent = `✓ ${drugs.length}개 약물 인식` +
+  // 물약: 같은 이름이면 교체. 총량이 계산값과 다르면 직접 입력한 총량으로 유지
+  const mainDays = parseInt(document.getElementById('days').value) || 0;
+  liquids.forEach(l => {
+    const q = { ko: l.ko, en: l.en, ml: l.ml, freq: l.freq,
+      days: l.days && l.days !== mainDays ? l.days : null, syringe: l.syringe, totalOverride: null };
+    if (l.total && l.total !== liquidTotal(q)) q.totalOverride = l.total;
+    const i = prescribedLiquids.findIndex(x => x.en.toLowerCase() === q.en.toLowerCase());
+    if (i >= 0) prescribedLiquids[i] = q; else prescribedLiquids.push(q);
+  });
+
+  titleEl.textContent = `✓ ${drugs.length}개 약물${liquids.length ? ` · 물약 ${liquids.length}개` : ''} 인식` +
     (filled.length ? ` · ${filled.join('·')} 자동 입력` : '') +
     ` — 체중·일수를 확인하세요`;
 
@@ -565,6 +650,17 @@ function parseAndImport() {
         <div class="import-drug-status">추가됨 ✓</div>
       </div>
     `;
+  });
+
+  liquids.forEach(l => {
+    previewHtml += `
+      <div class="import-drug-row">
+        <div>
+          <div class="import-drug-name">${escapeHtml(l.ko)} (물약)</div>
+          <div class="import-drug-detail">${escapeHtml(`${l.ml}mL/Head · ${l.freq}${l.total ? ` · 총 ${l.total}mL` : ''} · ${l.syringe}cc 주사기`)}</div>
+        </div>
+        <div class="import-drug-status">추가됨 ✓</div>
+      </div>`;
   });
 
   if (errors.length > 0) {
@@ -880,6 +976,117 @@ function addDrug() {
   render();
 }
 
+// ════════════════════════════════════════════
+// 물약 (가루약과 따로: 1회 mL/Head, 총 mL, 주사기)
+// ════════════════════════════════════════════
+let prescribedLiquids = [];
+const FREQ_N = { SID: 1, BID: 2, TID: 3 };
+const liqSearch = document.getElementById('liqSearch');
+const liqSuggest = document.getElementById('liqSuggest');
+
+function findLiquid(text) {
+  const v = String(text).trim().toLowerCase();
+  return (typeof LIQUID_DB !== 'undefined' ? LIQUID_DB : [])
+    .find(l => l.ko.toLowerCase() === v || l.en.toLowerCase() === v) || null;
+}
+function pickSyringe(ml) { return ml <= 1 ? 1 : ml <= 3 ? 3 : ml <= 5 ? 5 : 10; }
+function liquidDays(q) { return q.days || parseInt(document.getElementById('days').value) || 0; }
+function liquidTotal(q) {
+  if (q.totalOverride) return q.totalOverride;
+  return Math.round(q.ml * (FREQ_N[q.freq] || 1) * liquidDays(q) * 10) / 10;
+}
+
+liqSearch.addEventListener('input', function() {
+  const v = this.value.trim().toLowerCase();
+  liqSuggest.innerHTML = '';
+  const list = v ? LIQUID_DB.filter(l => l.ko.toLowerCase().includes(v) || l.en.toLowerCase().includes(v)) : LIQUID_DB;
+  if (!list.length) { liqSuggest.style.display = 'none'; return; }
+  list.forEach(l => {
+    const div = document.createElement('div');
+    div.className = 'ac-item';
+    div.innerHTML = `<strong>${escapeHtml(l.ko)}</strong> ${escapeHtml(l.en)}`;
+    div.addEventListener('click', () => {
+      liqSearch.value = l.ko;
+      liqSuggest.style.display = 'none';
+      const ml = document.getElementById('liqMl');
+      ml.focus(); ml.select();
+    });
+    liqSuggest.appendChild(div);
+  });
+  liqSuggest.style.display = 'block';
+});
+liqSearch.addEventListener('focus', () => liqSearch.dispatchEvent(new Event('input')));
+liqSearch.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const first = liqSuggest.querySelector('.ac-item');
+    if (liqSuggest.style.display === 'block' && first) first.click();
+  } else if (e.key === 'Escape') liqSuggest.style.display = 'none';
+});
+document.addEventListener('click', e => { if (e.target !== liqSearch) liqSuggest.style.display = 'none'; });
+['liqMl', 'liqDays'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); addLiquid(); }
+}));
+
+// 입력 중 미리보기: 총량 계산 + 주사기 자동 선택(직접 고르면 유지)
+function updateLiquidPreview() {
+  const ml = parseFloat(document.getElementById('liqMl').value);
+  const freq = document.getElementById('liqFreq').value;
+  const days = parseInt(document.getElementById('liqDays').value) || parseInt(document.getElementById('days').value) || 0;
+  const syr = document.getElementById('liqSyringe');
+  const box = document.getElementById('liqPreview');
+  if (!ml) { box.className = 'dose-hint'; return; }
+  if (!syr.dataset.manual) syr.value = pickSyringe(ml);
+  box.className = 'dose-hint show';
+  box.innerHTML = days
+    ? `${ml}mL × ${FREQ_N[freq]}회 × ${days}일 = 총 <strong>${Math.round(ml * FREQ_N[freq] * days * 10) / 10}mL</strong> · ${syr.value}cc 주사기`
+    : '일수를 넣으면 총량이 계산됩니다.';
+}
+
+function addLiquid() {
+  const raw = liqSearch.value.trim();
+  const ml = parseFloat(document.getElementById('liqMl').value);
+  const freq = document.getElementById('liqFreq').value;
+  const ownDays = parseInt(document.getElementById('liqDays').value) || null;
+  const syr = document.getElementById('liqSyringe');
+  if (!raw) { alert('물약 이름을 입력해주세요.'); liqSearch.focus(); return; }
+  if (!ml || ml <= 0) { alert('1회 용량(mL)을 입력해주세요.'); document.getElementById('liqMl').focus(); return; }
+  if (!ownDays && !parseInt(document.getElementById('days').value)) {
+    alert("물약 '일수' 또는 상단의 '처방 일수'를 입력해주세요."); document.getElementById('liqDays').focus(); return;
+  }
+  const known = findLiquid(raw);
+  const mainDays = parseInt(document.getElementById('days').value) || 0;
+  prescribedLiquids.push({
+    ko: known ? known.ko : raw,
+    en: known ? known.en : raw,
+    ml, freq,
+    days: ownDays && ownDays !== mainDays ? ownDays : null, // 상단 일수와 같으면 상단을 따라감
+    syringe: parseInt(syr.value) || pickSyringe(ml),
+    totalOverride: null
+  });
+  liqSearch.value = '';
+  document.getElementById('liqMl').value = '';
+  document.getElementById('liqDays').value = '';
+  delete syr.dataset.manual;
+  syr.value = '5';
+  document.getElementById('liqPreview').className = 'dose-hint';
+  render();
+}
+
+function updateLiquid(index, field, value) {
+  const q = prescribedLiquids[index];
+  if (!q) return;
+  if (field === 'ml') { const v = parseFloat(value); if (v > 0) { q.ml = v; q.totalOverride = null; } }
+  else if (field === 'total') { const v = parseFloat(value); q.totalOverride = v > 0 ? v : null; }
+  else if (field === 'syringe') q.syringe = parseInt(value);
+  render();
+}
+
+function removeLiquid(index) {
+  prescribedLiquids.splice(index, 1);
+  render();
+}
+
 function updateDosage(index, value) {
   const v = parseFloat(value);
   const drug = prescribedDrugs[index];
@@ -897,6 +1104,7 @@ function removeDrug(index) {
 function clearAll() {
   if (confirm("모든 처방 목록을 초기화하시겠습니까?")) {
     prescribedDrugs = [];
+    prescribedLiquids = [];
     document.getElementById('chkGeneric').checked = false; // 💡 폼 초기화 시 체크박스 초기화
     render();
   }
@@ -920,9 +1128,11 @@ function render() {
   const outputDiv = document.getElementById('outputText');
   const badge = document.getElementById('syncBadge');
 
-  document.getElementById('rxCount').textContent = prescribedDrugs.length + '개 약물';
+  document.getElementById('rxCount').textContent = prescribedLiquids.length
+    ? `약물 ${prescribedDrugs.length} · 물약 ${prescribedLiquids.length}`
+    : prescribedDrugs.length + '개 약물';
 
-  if (prescribedDrugs.length === 0) {
+  if (prescribedDrugs.length === 0 && prescribedLiquids.length === 0) {
     listDiv.innerHTML = '<div class="rx-empty">처방된 약물이 없습니다.</div>';
     outputDiv.value = "";
     renderGuide();
@@ -935,7 +1145,8 @@ function render() {
   else badge.classList.remove('show');
 
   let listHtml = "";
-  let textOutput = "Rx)\n" + (ptName ? `${ptName} / ${weight}kg\n` : `${weight}kg\n`);
+  const head = ptName && weight ? `${ptName} / ${weight}kg` : (ptName || (weight ? `${weight}kg` : ''));
+  let textOutput = "Rx)\n" + (head ? head + "\n" : "");
 
   prescribedDrugs.forEach((drug, index) => {
     let totalRaw = 0;
@@ -1002,8 +1213,47 @@ function render() {
     textOutput += outputLine + "\n";
   });
 
+  if (prescribedDrugs.length) textOutput += `\nPO for ${days} days`;
+
+  // 물약: 가루약 다음 번호부터 ("2. 스멕타" / "smect 5ml/Head BID" / "총 30ml" / "5cc 주사기")
+  if (prescribedLiquids.length) {
+    if (prescribedDrugs.length) listHtml += '<div class="rx-group">물약</div>';
+    const startNo = prescribedDrugs.length ? 2 : 1;
+    prescribedLiquids.forEach((q, i) => {
+      const total = liquidTotal(q);
+      const d = liquidDays(q);
+      const mainDays = parseInt(document.getElementById('days').value) || 0;
+      const daysTxt = (q.days && q.days !== mainDays) || !prescribedDrugs.length ? ` for ${d} days` : '';
+      const syrOpts = [1, 3, 5, 10].map(s => `<option value="${s}"${s === q.syringe ? ' selected' : ''}>${s}cc</option>`).join('');
+      listHtml += `
+      <div class="rx-item">
+        <div class="rx-item-top">
+          <div>
+            <div class="rx-name">${escapeHtml(q.ko)} <span style="font-weight:400;color:var(--muted);font-size:13px">${escapeHtml(q.en)}</span></div>
+            <div class="rx-detail">
+              <input type="number" class="dose-edit" value="${q.ml}" step="any" min="0"
+                aria-label="${escapeHtml(q.ko)} 1회 mL" onchange="updateLiquid(${i}, 'ml', this.value)"
+                onkeydown="if(event.key==='Enter'){this.blur();}">
+              <span>mL/Head | ${q.freq} · ${d}일</span>
+              <select class="liq-sel" aria-label="주사기" onchange="updateLiquid(${i}, 'syringe', this.value)">${syrOpts}</select>
+            </div>
+          </div>
+          <div class="rx-side">
+            <span class="rx-qty">${total}<small>mL</small></span>
+            <button onclick="removeLiquid(${i})" class="del-btn" aria-label="${escapeHtml(q.ko)} 삭제">✕</button>
+          </div>
+        </div>
+        <div class="rx-calc">
+          <span>${q.ml}mL × ${FREQ_N[q.freq]}회 × ${d}일${q.totalOverride ? ' (총량 직접 입력)' : ''}</span>
+          <span>총량 <input type="number" class="dose-edit" style="width:64px;height:24px;font-size:12px" value="${total}" step="any" min="0"
+            aria-label="${escapeHtml(q.ko)} 총 mL" onchange="updateLiquid(${i}, 'total', this.value)"> mL</span>
+        </div>
+      </div>`;
+      textOutput += `${prescribedDrugs.length || i ? '\n\n' : '\n'}${startNo + i}. ${q.ko}\n${q.en} ${q.ml}ml/Head ${q.freq}${daysTxt}\n\n총 ${total}ml\n${q.syringe}cc 주사기`;
+    });
+  }
+
   listDiv.innerHTML = listHtml;
-  textOutput += `\nPO for ${days} days`;
 
   // 💡 추가된 부분: 체크박스 체크 시 맨 밑에 문구 추가
   if (document.getElementById('chkGeneric').checked) {
@@ -1022,7 +1272,8 @@ function renderGuide() {
   document.getElementById('guideDraft').style.display = (typeof MED_GUIDE_DRAFT !== 'undefined' && MED_GUIDE_DRAFT) ? '' : 'none';
   el.value = buildMedGuideText(prescribedDrugs, {
     ptName: document.getElementById('ptName').value.trim(),
-    days: parseInt(document.getElementById('days').value) || 0
+    days: parseInt(document.getElementById('days').value) || 0,
+    liquids: prescribedLiquids.map(q => ({ ...q, days: liquidDays(q) }))
   });
 }
 
@@ -1096,7 +1347,17 @@ function buildSheetsPayload() {
         timing: drug.timing || '',
         totalQty: totalQty
       };
-    })
+    }).concat(prescribedLiquids.map(q => ({
+      // 물약: 1회 mL/Head, 총 mL (역가 없음)
+      name: q.en,
+      grade: '',
+      dosage: q.ml,
+      unit: 'ml/Head',
+      potency: '',
+      freq: q.freq,
+      timing: '',
+      totalQty: liquidTotal(q)
+    })))
   };
 }
 
