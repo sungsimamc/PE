@@ -331,10 +331,8 @@ PO for 5 days"></textarea>
             <option value="mg/kg">mg/kg</option>
             <option value="mcg/kg">mcg/kg</option>
             <option value="T/kg">T/kg</option>
-            <option value="mg/Dog">mg/Dog</option>
-            <option value="T/Dog">T/Dog</option>
-            <option value="mg/Cat">mg/Cat</option>
-            <option value="T/Cat">T/Cat</option>
+            <option value="mg/Head">mg/Head</option>
+            <option value="T/Head">T/Head</option>
           </select>
         </div>
         <div class="pt-field">
@@ -372,12 +370,15 @@ PO for 5 days"></textarea>
     </div>
   </div>
 
-  <div class="sc">
+  <div class="sc sc-collapsible" id="liquidSection">
     <div class="sc-hdr">
-      <div class="sc-tt">물약 추가</div>
-      <span class="sc-note">가루약과 따로 나갑니다</span>
+      <button class="sc-hdr-btn" onclick="toggleSection('liquidSection')" aria-expanded="false" aria-controls="liquidBody">
+        <span class="sc-tt">물약 추가</span>
+        <span class="sc-note">가루약과 따로 · 30/60/120cc 병</span>
+        <span class="sc-chevron" style="margin-left:10px">▾</span>
+      </button>
     </div>
-    <div class="sc-body">
+    <div class="sc-body" id="liquidBody">
       <div class="er">
         <label class="el" for="liqSearch">물약</label>
         <div class="ac-wrap">
@@ -468,12 +469,14 @@ function escapeHtml(str) {
 // ════════════════════════════════════════════
 // 기존 처방 불러오기 — 섹션 토글
 // ════════════════════════════════════════════
-function toggleImportSection() {
-  const section = document.getElementById('importSection');
+function toggleSection(id) {
+  const section = document.getElementById(id);
   const btn = section.querySelector('.sc-hdr-btn');
   const isOpen = section.classList.toggle('is-open');
   btn.setAttribute('aria-expanded', isOpen);
+  if (isOpen && id === 'liquidSection') document.getElementById('liqSearch').focus();
 }
+function toggleImportSection() { toggleSection('importSection'); }
 
 // ════════════════════════════════════════════
 // 기존 처방 불러오기 — 파서 핵심 로직
@@ -510,12 +513,11 @@ function parsePrescriptionText(rawText) {
   };
 
   // 가루약 줄: "이름 [정품] 0.2mg/kg BID 2.75T/5mg(2.74)", "Bromeline 0.05T/kg BID 3.5T(3.43)",
-  // "이름 10mg/Dog BID 3T/20mg(3)", "이름 0.5T/Cat SID 오전 1.5T(1.5)", 예전 출력의 ug/kg·T/100ug도 읽음
-  const drugRegex = /^(.+?)\s+([\d.]+)(mg|ug|mcg|T)\/(kg|Dog|Cat|Head)\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T(?:\/([\d.]+)(?:mg|ug|mcg))?(?:\([\d.]+\))?$/i;
+  // "이름 10mg/Head BID 총 60mg", "이름 0.5T/Head SID 오전 1.5T(1.5)", 예전 출력의 ug/kg·T/100ug, /Dog·/Cat도 읽음
+  const drugRegex = /^(.+?)\s+([\d.]+)(mg|ug|mcg|T)\/(kg|Dog|Cat|Head)\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+(?:[\d.]+T(?:\/([\d.]+)(?:mg|ug|mcg))?(?:\([\d.]+\))?|총\s*[\d.]+\s*mg)$/i;
   const normUnit = (du, per) => {
     const d = du.toLowerCase() === 't' ? 'T' : (du.toLowerCase() === 'mg' ? 'mg' : 'mcg');
-    const p = per.toLowerCase() === 'kg' ? 'kg' : (per.toLowerCase() === 'cat' ? 'Cat' : 'Dog');
-    return `${d}/${p}`;
+    return `${d}/${per.toLowerCase() === 'kg' ? 'kg' : 'Head'}`;
   };
 
   // 물약 블록: "2. 스멕타" / "smect 5ml/Head BID [for 5 days]" / "총 30ml" / "5cc 주사기"
@@ -541,7 +543,7 @@ function parsePrescriptionText(rawText) {
       liqHeader = '';
       return;
     }
-    m = line.match(/^총\s*([\d.]+)\s*ml$/i);
+    m = line.match(/^총\s*([\d.]+)\s*ml(?:\s*\([\d+\s]+\))?$/i);
     if (m) { if (liquids.length) liquids[liquids.length - 1].total = parseFloat(m[1]); return; }
     m = line.match(/^(\d+)\s*cc\s*주사기$/i);
     if (m) { if (liquids.length) liquids[liquids.length - 1].syringe = parseInt(m[1]); return; }
@@ -552,14 +554,14 @@ function parsePrescriptionText(rawText) {
     if (match) {
       const [, rawName, dosage, du, per, freq, timing, potency] = match;
       const { name, grade } = splitGrade(rawName);
-      const isT = du.toUpperCase() === 'T';
-      if (!isT && !potency) { errors.push(`줄 ${idx + 1}: "${line}"`); return; }
+      const unit = normUnit(du, per);
+      if (needsPotency(unit) && !potency) { errors.push(`줄 ${idx + 1}: "${line}"`); return; }
       drugs.push({
         name,
         grade,
         dosage: parseFloat(dosage),
-        unit: normUnit(du, per),
-        potency: isT ? 1 : parseFloat(potency), // T 단위는 역가를 쓰지 않음
+        unit,
+        potency: needsPotency(unit) ? parseFloat(potency) : 1, // T·/Head 단위는 역가를 쓰지 않음
         freq: freq.toUpperCase(),
         timing: timing || ''
       });
@@ -619,12 +621,11 @@ function parseAndImport() {
   setIfEmpty('weight', meta.weight, '체중');
   setIfEmpty('days', meta.days, '일수');
 
-  // 물약: 같은 이름이면 교체. 총량이 계산값과 다르면 직접 입력한 총량으로 유지
+  // 물약: 같은 이름이면 교체. 총량은 병 조합으로 다시 계산
   const mainDays = parseInt(document.getElementById('days').value) || 0;
   liquids.forEach(l => {
     const q = { ko: l.ko, en: l.en, ml: l.ml, freq: l.freq,
-      days: l.days && l.days !== mainDays ? l.days : null, syringe: l.syringe, totalOverride: null };
-    if (l.total && l.total !== liquidTotal(q)) q.totalOverride = l.total;
+      days: l.days && l.days !== mainDays ? l.days : null, syringe: l.syringe };
     const i = prescribedLiquids.findIndex(x => x.en.toLowerCase() === q.en.toLowerCase());
     if (i >= 0) prescribedLiquids[i] = q; else prescribedLiquids.push(q);
   });
@@ -636,7 +637,7 @@ function parseAndImport() {
   let previewHtml = '';
   drugs.forEach(d => {
     const timingStr = d.timing ? ` · ${d.timing}` : '';
-    const detailStr = isTabletUnit(d.unit)
+    const detailStr = !needsPotency(d.unit)
       ? `${d.dosage}${d.unit} · ${d.freq}${timingStr} · 역가 없음`
       : `${d.dosage}${d.unit} · ${d.freq}${timingStr} · 역가 ${d.potency}${potencyUnitOf(d.name)}`;
 
@@ -760,10 +761,12 @@ drugSearchInput.addEventListener('input', function() {
 });
 
 // ── 단위 ──
-// 단위: mg/kg, mcg/kg, T/kg, mg/Dog, T/Dog, mg/Cat, T/Cat
-// 역가는 약의 원래 단위(이름에 "(ug)"가 있으면 mcg/T, 아니면 mg/T)
+// 단위: mg/kg, mcg/kg, T/kg, mg/Head, T/Head
+// - /kg 단위(mg·mcg)는 역가로 정제 수를 계산. 역가는 약의 원래 단위(이름에 "(ug)"가 있으면 mcg/T, 아니면 mg/T)
+// - /Head 단위는 역가를 쓰지 않음: T/Head는 정제 수 그대로, mg/Head는 총 mg으로 냄
 function isTabletUnit(unit) { return String(unit).startsWith('T/'); }
 function isPerHead(unit) { return !String(unit).endsWith('/kg'); }
+function needsPotency(unit) { return !isTabletUnit(unit) && !isPerHead(unit); }
 function potencyUnitOf(name) { return String(name).includes('(ug)') ? 'mcg' : 'mg'; }
 function defaultUnitOf(name) {
   const n = String(name).toLowerCase();
@@ -779,6 +782,16 @@ function tabletsPerDose(drug, weight) {
   const amtMcg = u.startsWith('mcg') ? amount : amount * 1000;
   return amtMcg / potMcg;
 }
+// 총량: 정제(T, 0.25T 단위로 올림) 또는 mg/Head면 총 mg
+function drugQty(drug, weight, multiplier) {
+  const u = drug.unit || defaultUnitOf(drug.name);
+  if (isPerHead(u) && !isTabletUnit(u)) {
+    const mg = Math.round(drug.dosage * multiplier * 1000) / 1000;
+    return { raw: mg, final: mg, u: 'mg' };
+  }
+  const raw = tabletsPerDose(drug, weight) * multiplier;
+  return { raw, final: calculateFinalQty(raw), u: 'T' };
+}
 function setUnit(unit) {
   const sel = document.getElementById('doseUnit');
   sel.value = unit;
@@ -787,7 +800,7 @@ function setUnit(unit) {
 function onUnitChange() {
   const unit = document.getElementById('doseUnit').value;
   const pot = document.getElementById('potency');
-  pot.disabled = isTabletUnit(unit);
+  pot.disabled = !needsPotency(unit);
   pot.placeholder = pot.disabled ? '역가 제외' : '0.0';
   const dosageEl = document.getElementById('dosage');
   dosageEl.placeholder = unit;
@@ -938,8 +951,8 @@ function addDrug() {
 
   const unit = document.getElementById('doseUnit').value;
 
-  // T 단위(T/kg, T/Dog, T/Cat)는 역가 없이 정제 수로 계산
-  if (isTabletUnit(unit)) {
+  // T 단위와 /Head 단위는 역가 없이 계산
+  if (!needsPotency(unit)) {
       if (isNaN(dosage) || dosage <= 0) {
           alert(`${name}의 처방 용량(${unit})을 입력해주세요.`);
           return;
@@ -999,9 +1012,24 @@ function findLiquid(text) {
 }
 function pickSyringe(ml) { return ml <= 1 ? 1 : ml <= 3 ? 3 : ml <= 5 ? 5 : 10; }
 function liquidDays(q) { return q.days || parseInt(document.getElementById('days').value) || 0; }
-function liquidTotal(q) {
-  if (q.totalOverride) return q.totalOverride;
+// 필요한 양(mL)
+function liquidNeed(q) {
   return Math.round(q.ml * (FREQ_N[q.freq] || 1) * liquidDays(q) * 10) / 10;
+}
+// 물약은 미리 30/60/120cc 병에 담아 두므로, 모자라지 않는 가장 가까운 양으로 병을 조합 (큰 병 먼저)
+// 예: 24 → [30], 52 → [60], 90 → [60, 30], 130 → [120, 30]
+const LIQ_BOTTLES = [120, 60, 30];
+function liquidBottles(need) {
+  if (!(need > 0)) return [];
+  let left = Math.ceil(need / 30) * 30;
+  const out = [];
+  LIQ_BOTTLES.forEach(b => { while (left >= b) { out.push(b); left -= b; } });
+  return out;
+}
+function liquidTotal(q) { return liquidBottles(liquidNeed(q)).reduce((a, b) => a + b, 0); }
+function bottleText(q) {
+  const bs = liquidBottles(liquidNeed(q));
+  return bs.length > 1 ? ` (${bs.join('+')})` : '';
 }
 
 liqSearch.addEventListener('input', function() {
@@ -1047,7 +1075,11 @@ function updateLiquidPreview() {
   if (!syr.dataset.manual) syr.value = pickSyringe(ml);
   box.className = 'dose-hint show';
   box.innerHTML = days
-    ? `${ml}mL × ${FREQ_N[freq]}회 × ${days}일 = 총 <strong>${Math.round(ml * FREQ_N[freq] * days * 10) / 10}mL</strong> · ${syr.value}cc 주사기`
+    ? (() => {
+        const q = { ml, freq, days };
+        const need = liquidNeed(q);
+        return `${ml}mL × ${FREQ_N[freq]}회 × ${days}일 = ${need}mL → <strong>${liquidTotal(q)}mL</strong>${bottleText(q)} · ${syr.value}cc 주사기`;
+      })()
     : '일수를 넣으면 총량이 계산됩니다.';
 }
 
@@ -1069,8 +1101,7 @@ function addLiquid() {
     en: known ? known.en : raw,
     ml, freq,
     days: ownDays && ownDays !== mainDays ? ownDays : null, // 상단 일수와 같으면 상단을 따라감
-    syringe: parseInt(syr.value) || pickSyringe(ml),
-    totalOverride: null
+    syringe: parseInt(syr.value) || pickSyringe(ml)
   });
   liqSearch.value = '';
   document.getElementById('liqMl').value = '';
@@ -1084,8 +1115,7 @@ function addLiquid() {
 function updateLiquid(index, field, value) {
   const q = prescribedLiquids[index];
   if (!q) return;
-  if (field === 'ml') { const v = parseFloat(value); if (v > 0) { q.ml = v; q.totalOverride = null; } }
-  else if (field === 'total') { const v = parseFloat(value); q.totalOverride = v > 0 ? v : null; }
+  if (field === 'ml') { const v = parseFloat(value); if (v > 0) q.ml = v; }
   else if (field === 'syringe') q.syringe = parseInt(value);
   render();
 }
@@ -1166,11 +1196,15 @@ function render() {
     const unit = drug.unit || defaultUnitOf(drug.name);
     const fNum = drug.freq === "BID" ? 2 : (drug.freq === "TID" ? 3 : 1);
     const multiplier = hasSid ? days : days * fNum;
-    totalRaw = tabletsPerDose(drug, weight) * multiplier;
-    finalQty = calculateFinalQty(totalRaw);
+    const qty = drugQty(drug, weight, multiplier);
+    totalRaw = qty.raw;
+    finalQty = qty.final;
+    const qU = qty.u;
     listDetailText = `${unit} | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
-    const qtyPart = isTabletUnit(unit) ? `${finalQty}T` : `${finalQty}T/${drug.potency}${potencyUnitOf(drug.name)}`;
-    outputLine = `${drug.name} ${gradeTag}${drug.dosage}${unit} ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${qtyPart}(${Number(totalRaw.toFixed(2))})`;
+    const qtyPart = qU === 'mg' ? `총 ${finalQty}mg`
+      : (isTabletUnit(unit) ? `${finalQty}T(${Number(totalRaw.toFixed(2))})`
+        : `${finalQty}T/${drug.potency}${potencyUnitOf(drug.name)}(${Number(totalRaw.toFixed(2))})`);
+    outputLine = `${drug.name} ${gradeTag}${drug.dosage}${unit} ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${qtyPart}`;
 
     const warnText = doseWarningText(drug.name, drug.dosage, unit);
     const st = warnText ? getDoseStatus(drug.name, drug.dosage) : null;
@@ -1194,13 +1228,13 @@ function render() {
             ${warnText ? `<div class="rx-detail ${st === 'severe' ? 'danger-text' : 'warn-text'}">⚠ ${escapeHtml(warnText)}</div>` : ''}
           </div>
           <div class="rx-side">
-            <span class="rx-qty">${finalQty}<small>T</small></span>
+            <span class="rx-qty">${finalQty}<small>${qU}</small></span>
             <button onclick="removeDrug(${index})" class="del-btn" aria-label="${escapeHtml(drug.name)} 삭제">✕</button>
           </div>
         </div>
         <div class="rx-calc">
-          <span>원값: ${totalRaw.toFixed(4)}T</span>
-          <span>최종: <strong>${finalQty}T</strong></span>
+          <span>원값: ${Number(totalRaw.toFixed(4))}${qU}</span>
+          <span>최종: <strong>${finalQty}${qU}</strong></span>
         </div>
       </div>
     `;
@@ -1239,12 +1273,11 @@ function render() {
           </div>
         </div>
         <div class="rx-calc">
-          <span>${q.ml}mL × ${FREQ_N[q.freq]}회 × ${d}일${q.totalOverride ? ' (총량 직접 입력)' : ''}</span>
-          <span>총량 <input type="number" class="dose-edit" style="width:64px;height:24px;font-size:12px" value="${total}" step="any" min="0"
-            aria-label="${escapeHtml(q.ko)} 총 mL" onchange="updateLiquid(${i}, 'total', this.value)"> mL</span>
+          <span>${q.ml}mL × ${FREQ_N[q.freq]}회 × ${d}일 = 필요 ${liquidNeed(q)}mL</span>
+          <span>병: <strong>${total}mL${bottleText(q)}</strong></span>
         </div>
       </div>`;
-      textOutput += `${prescribedDrugs.length || i ? '\n\n' : '\n'}${startNo + i}. ${q.ko}\n${q.en} ${q.ml}ml/Head ${q.freq}${daysTxt}\n\n총 ${total}ml\n${q.syringe}cc 주사기`;
+      textOutput += `${prescribedDrugs.length || i ? '\n\n' : '\n'}${startNo + i}. ${q.ko}\n${q.en} ${q.ml}ml/Head ${q.freq}${daysTxt}\n\n총 ${total}ml${bottleText(q)}\n${q.syringe}cc 주사기`;
     });
   }
 
@@ -1321,8 +1354,8 @@ function buildSheetsPayload() {
     days: days,
     drugs: prescribedDrugs.map(drug => {
       const multiplier = hasSid ? days : days * (drug.freq === 'BID' ? 2 : (drug.freq === 'TID' ? 3 : 1));
-      const totalQty = calculateFinalQty(tabletsPerDose(drug, weight) * multiplier);
-      // 시트 단위 열: 예전 기록과 맞춤(mg/kg → 'mg', mcg/kg → 'ug', T/kg → 'T'), 두당 단위는 그대로('mg/Dog', 'T/Cat' 등)
+      const totalQty = drugQty(drug, weight, multiplier).final; // mg/Head는 총 mg
+      // 시트 단위 열: 예전 기록과 맞춤(mg/kg → 'mg', mcg/kg → 'ug', T/kg → 'T'), 두당 단위는 그대로('mg/Head', 'T/Head')
       const u = drug.unit || defaultUnitOf(drug.name);
       const unit = ({ 'mg/kg': 'mg', 'mcg/kg': 'ug', 'T/kg': 'T' })[u] || u;
 
@@ -1331,7 +1364,7 @@ function buildSheetsPayload() {
         grade: drug.grade || '',
         dosage: drug.dosage,
         unit: unit,
-        potency: drug.potency,
+        potency: needsPotency(u) ? drug.potency : '',
         freq: drug.freq,
         timing: drug.timing || '',
         totalQty: totalQty
