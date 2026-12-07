@@ -370,7 +370,7 @@ PO for 5 days"></textarea>
 
       <div class="out-wrap">
         <div class="out-head">
-          <div class="out-title">출력 텍스트 (EMR/Slack용)</div>
+          <div class="out-title">출력 텍스트 (EMR용 · 복사하면 처방 기록 시트에도 저장)</div>
           <label class="out-chk">
             <input type="checkbox" id="chkGeneric" onchange="render()">
             동일약 처방 가능
@@ -394,8 +394,7 @@ PO for 5 days"></textarea>
   <span class="bot-stat" id="botStat">대기 중</span>
   <div class="btn-row">
     <button class="btn btn-ghost btn-d" onclick="clearAll()">전체 삭제</button>
-    <button class="btn btn-ghost" id="copyBtn" onclick="copyToClipboard()">복사</button>
-    <button class="btn btn-p" id="sendBtn" onclick="sendToSlack()">Slack 전송</button>
+    <button class="btn btn-p" id="copyBtn" onclick="copyToClipboard()" title="처방전을 복사하고 처방 기록 시트에 저장합니다">복사</button>
   </div>
 </div>
 
@@ -1030,11 +1029,14 @@ function renderGuide() {
 function copyGuide() { copyText('guideText', 'copyGuideBtn', '복약지도 복사'); }
 
 // 5. 복사 및 전송
-function copyToClipboard() { copyText('outputText', 'copyBtn', '복사'); }
+// 처방 복사 = 클립보드 복사 + 처방 기록 시트 저장
+function copyToClipboard() {
+  if (copyText('outputText', 'copyBtn', '복사')) saveRxToSheets(document.getElementById('outputText').value);
+}
 
 function copyText(srcId, btnId, label) {
   const text = document.getElementById(srcId).value;
-  if (!text) { alert('복사할 내용이 없습니다.'); return; }
+  if (!text) { alert('복사할 내용이 없습니다.'); return false; }
   const btn = document.getElementById(btnId);
   const done = () => {
     btn.textContent = '복사됨 ✓';
@@ -1050,39 +1052,38 @@ function copyText(srcId, btnId, label) {
   } else {
     fallback();
   }
+  return true;
 }
 
 /**
- * Slack 전송 및 Google Sheets 저장을 병렬로 처리합니다.
+ * Google Sheets '처방전' 기록 (Slack 전송은 2026-12-07에 뺌).
+ * 처방 '복사'를 누르면 자동으로 기록한다. 같은 내용을 여러 번 복사해도 한 번만 기록한다.
  */
-async function sendToSlack() {
-  const text = document.getElementById('outputText').value;
-  if (!text) { alert('전송할 내용이 없습니다.'); return; }
+let lastSavedRx = '';
+let savingRx = false;
 
+function buildSheetsPayload() {
   const weight = parseFloat(document.getElementById('weight').value);
   const days = parseInt(document.getElementById('days').value);
   const ptName = document.getElementById('ptName').value.trim() || '(미입력)';
+  const hasSid = prescribedDrugs.some(d => d.freq === 'SID');
 
-  const sheetsPayload = {
+  return {
     timestamp: new Date().toLocaleString('ko-KR'),
     patientName: ptName,
     weight: weight,
     days: days,
     drugs: prescribedDrugs.map(drug => {
-      const hasSid = prescribedDrugs.some(d => d.freq === 'SID');
       const nLower = drug.name.toLowerCase();
       let totalQty = 0;
       let unit = drug.name.includes('(ug)') ? 'ug' : 'mg';
+      const multiplier = hasSid ? days : days * (drug.freq === 'BID' ? 2 : (drug.freq === 'TID' ? 3 : 1));
 
       if (nLower.includes('bromeline') || nLower.includes('bease')) {
-          const unitT = weight * drug.dosage;
-          const multiplier = hasSid ? days : days * (drug.freq === 'BID' ? 2 : (drug.freq === 'TID' ? 3 : 1));
-          totalQty = calculateFinalQty(unitT * multiplier);
-          unit = 'T';
+        totalQty = calculateFinalQty(weight * drug.dosage * multiplier);
+        unit = 'T';
       } else {
-          const unitT = (weight * drug.dosage) / drug.potency;
-          const multiplier = hasSid ? days : days * (drug.freq === 'BID' ? 2 : (drug.freq === 'TID' ? 3 : 1));
-          totalQty = calculateFinalQty(unitT * multiplier);
+        totalQty = calculateFinalQty((weight * drug.dosage) / drug.potency * multiplier);
       }
 
       return {
@@ -1097,48 +1098,29 @@ async function sendToSlack() {
       };
     })
   };
+}
 
-  const btn = document.getElementById('sendBtn');
+async function saveRxToSheets(text) {
   const botStat = document.getElementById('botStat');
-  if (btn.disabled) return;
-  btn.disabled = true;
+  const setStat = (msg, color, reset) => {
+    botStat.textContent = msg;
+    botStat.style.color = color || '';
+    if (reset) setTimeout(() => { botStat.textContent = '대기 중'; botStat.style.color = ''; }, 3000);
+  };
 
-  btn.classList.add('btn-sending');
-  botStat.textContent = '기록 및 전송 중...';
+  if (text === lastSavedRx) { setStat('✓ 복사됨 (이미 시트에 기록된 처방)', 'var(--ok-ink)', true); return; }
+  if (savingRx) return;
+  savingRx = true;
+  setStat('복사됨 · 시트에 기록 중...');
 
   try {
-    const results = await Promise.allSettled([
-      sendToSlackAPI('rx', text),       
-      sendToSheetsAPI(sheetsPayload)    
-    ]);
-
-    const slackOk = results[0].status === 'fulfilled';
-    const sheetsOk = results[1].status === 'fulfilled';
-
-    if (slackOk && sheetsOk) {
-      botStat.textContent = '✓ Slack · Sheets 전송 완료';
-      botStat.style.color = 'var(--ok-ink)';
-    } else if (slackOk) {
-      botStat.textContent = '✓ Slack 성공 / Sheets 실패 ⚠';
-      botStat.style.color = 'var(--warn-ink)';
-    } else if (sheetsOk) {
-      botStat.textContent = 'Slack 실패 / ✓ Sheets 성공 ⚠';
-      botStat.style.color = 'var(--warn-ink)';
-    } else {
-      throw new Error('모든 채널 전송 실패');
-    }
-
-    setTimeout(() => {
-      botStat.textContent = '대기 중';
-      botStat.style.color = '';
-    }, 3000);
-
+    await sendToSheetsAPI(buildSheetsPayload());
+    lastSavedRx = text;
+    setStat('✓ 복사 · 시트 기록 완료', 'var(--ok-ink)', true);
   } catch (e) {
-    botStat.textContent = '전송 오류: ' + e.message;
-    botStat.style.color = 'var(--alert)';
+    setStat('복사는 됐지만 시트 기록 실패 — 다시 복사를 누르면 재시도합니다 (' + e.message + ')', 'var(--alert)');
   } finally {
-    btn.classList.remove('btn-sending');
-    btn.disabled = false;
+    savingRx = false;
   }
 }
 </script>
