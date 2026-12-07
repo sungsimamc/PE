@@ -629,23 +629,15 @@ function updateDoseHint() {
   const hint = document.getElementById('doseHint');
   const name = drugSearchInput.value.trim();
   const r = getDoseRange(name);
-  const c = getCommonDose(name);
   hint.className = 'dose-hint';
-  if (!r && !c) { hint.innerHTML = ''; return; }
+  if (!r) { hint.innerHTML = ''; return; }
   const dosage = parseFloat(document.getElementById('dosage').value);
   const st = getDoseStatus(name, dosage);
   const u = doseUnitOf(name);
-  let msg = '';
-  if (r) {
-    msg = (st && st !== 'ok')
-      ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
-      : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
-  }
-  if (c) {
-    const autoTxt = document.getElementById('dosage').dataset.auto === '1' ? ' — 자동 입력됨, 바꾸려면 덮어쓰기' : '';
-    msg += `${msg ? '<br>' : ''}평소 처방 용량: <strong>${c.dose} ${u}</strong> <span style="opacity:.75;">(${c.n}마리 중 ${c.pct}%)${autoTxt}</span>`;
-  }
-  hint.innerHTML = msg + (r && r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
+  const msg = (st && st !== 'ok')
+    ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
+    : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
+  hint.innerHTML = msg + (r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
   hint.classList.add('show');
   if (st === 'severe') hint.classList.add('danger');
   else if (st === 'high' || st === 'low') hint.classList.add('warn');
