@@ -523,6 +523,10 @@ drugSearchInput.addEventListener('input', function() {
   const val = this.value.toLowerCase().trim();
   suggestionBox.innerHTML = '';
 
+  // 약 이름을 바꾸면 이전 약의 자동 입력 용량은 지움
+  const dosageEl = document.getElementById('dosage');
+  if (dosageEl.dataset.auto === '1') { dosageEl.value = ''; delete dosageEl.dataset.auto; }
+
   if (!val) { 
       suggestionBox.style.display = 'none'; 
       resetInputs();
@@ -560,28 +564,41 @@ drugSearchInput.addEventListener('input', function() {
               potencyDisplay = 'T/kg 입력';
           }
           
-          div.innerHTML = `<strong>${escapeHtml(drug.name)}</strong> (${potencyDisplay})`;
+          const common = getCommonDose(drug.name);
+          const commonTag = common
+            ? ` <span style="font-size:11px; color:var(--muted);">· 보통 ${common.dose} ${doseUnitOf(drug.name)}</span>`
+            : '';
+          div.innerHTML = `<strong>${escapeHtml(drug.name)}</strong> (${potencyDisplay})${commonTag}`;
           div.addEventListener('click', function() {
             drugSearchInput.value = drug.name;
             const nLower = drug.name.toLowerCase();
-            
+            const dosageEl = document.getElementById('dosage');
+
             // 클릭 시 역가 및 용량 UI 강제 세팅 (T/kg 통합)
             if (nLower.includes('bromeline') || nLower.includes('bease')) {
-                document.getElementById('dosage').disabled = false;
+                dosageEl.disabled = false;
                 document.getElementById('potency').disabled = true;
-                // Bease는 0.05, Bromeline은 빈칸 유지
-                document.getElementById('dosage').value = nLower.includes('bease') ? 0.05 : "";
                 document.getElementById('potency').value = "";
-                document.getElementById('dosage').placeholder = "T/kg 입력";
+                dosageEl.placeholder = "T/kg 입력";
                 document.getElementById('potency').placeholder = "역가제외";
             } else {
                 resetInputs();
                 document.getElementById('potency').value = drug.potency;
             }
-            
+
+            // 평소 자주 쓰는 용량이 있는 약만 용량 칸에 자동 입력 (나머지는 빈칸)
+            if (common) {
+                dosageEl.value = common.dose;
+                dosageEl.dataset.auto = '1';
+            } else if (dosageEl.dataset.auto === '1') {
+                dosageEl.value = "";
+                delete dosageEl.dataset.auto;
+            }
+
             suggestionBox.style.display = 'none';
             showGradeSelector(drug);
             updateDoseHint();
+            dosageEl.focus(); dosageEl.select();
           });
           suggestionBox.appendChild(div);
         });
@@ -612,20 +629,31 @@ function updateDoseHint() {
   const hint = document.getElementById('doseHint');
   const name = drugSearchInput.value.trim();
   const r = getDoseRange(name);
+  const c = getCommonDose(name);
   hint.className = 'dose-hint';
-  if (!r) { hint.innerHTML = ''; return; }
+  if (!r && !c) { hint.innerHTML = ''; return; }
   const dosage = parseFloat(document.getElementById('dosage').value);
   const st = getDoseStatus(name, dosage);
   const u = doseUnitOf(name);
-  const msg = (st && st !== 'ok')
-    ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
-    : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
-  hint.innerHTML = msg + (r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
+  let msg = '';
+  if (r) {
+    msg = (st && st !== 'ok')
+      ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
+      : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
+  }
+  if (c) {
+    const autoTxt = document.getElementById('dosage').dataset.auto === '1' ? ' — 자동 입력됨, 바꾸려면 덮어쓰기' : '';
+    msg += `${msg ? '<br>' : ''}평소 처방 용량: <strong>${c.dose} ${u}</strong> <span style="opacity:.75;">(${c.n}마리 중 ${c.pct}%)${autoTxt}</span>`;
+  }
+  hint.innerHTML = msg + (r && r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
   hint.classList.add('show');
   if (st === 'severe') hint.classList.add('danger');
   else if (st === 'high' || st === 'low') hint.classList.add('warn');
 }
-document.getElementById('dosage').addEventListener('input', updateDoseHint);
+document.getElementById('dosage').addEventListener('input', function() {
+  delete this.dataset.auto; // 직접 고친 값은 자동 입력값이 아님
+  updateDoseHint();
+});
 
 function resetInputs() {
     document.getElementById('dosage').disabled = false;
@@ -774,6 +802,7 @@ function addDrug() {
   // 추가 완료 후 UI 초기화
   drugSearchInput.value = "";
   document.getElementById('dosage').value = "";
+  delete document.getElementById('dosage').dataset.auto;
   document.getElementById('potency').value = "";
   resetInputs();
   hideGradeSelector();
