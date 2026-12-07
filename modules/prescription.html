@@ -322,11 +322,23 @@ PO for 5 days"></textarea>
 
       <div class="form-grid">
         <div class="pt-field">
-          <label for="dosage">용량 (mg/kg, ug/kg, T/kg)</label>
+          <label for="dosage">용량</label>
           <input type="number" id="dosage" step="0.001" placeholder="0.0">
         </div>
         <div class="pt-field">
-          <label for="potency">역가 (mg/T, ug/T)</label>
+          <label for="doseUnit">단위</label>
+          <select id="doseUnit" onchange="onUnitChange()">
+            <option value="mg/kg">mg/kg</option>
+            <option value="mcg/kg">mcg/kg</option>
+            <option value="T/kg">T/kg</option>
+            <option value="mg/Dog">mg/Dog</option>
+            <option value="T/Dog">T/Dog</option>
+            <option value="mg/Cat">mg/Cat</option>
+            <option value="T/Cat">T/Cat</option>
+          </select>
+        </div>
+        <div class="pt-field">
+          <label for="potency">역가 (mg/T, mcg/T)</label>
           <input type="number" id="potency" step="0.001" placeholder="0.0">
         </div>
       </div>
@@ -497,9 +509,14 @@ function parsePrescriptionText(rawText) {
     return g ? { name: g[1].trim(), grade: g[2] } : { name: rawName.trim(), grade: null };
   };
 
-  const normalRegex = /^(.+?)\s+([\d.]+)(mg|ug)\/kg\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T\/([\d.]+)(mg|ug)(?:\([\d.]+\))?$/i;
-  // T/kg 포맷을 통합 처리하기 위한 정규식 (Bease, Bromeline 등)
-  const tPerKgRegex = /^(.+?)\s+([\d.]+)T\/kg\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T(?:\([\d.]+\))?$/i;
+  // 가루약 줄: "이름 [정품] 0.2mg/kg BID 2.75T/5mg(2.74)", "Bromeline 0.05T/kg BID 3.5T(3.43)",
+  // "이름 10mg/Dog BID 3T/20mg(3)", "이름 0.5T/Cat SID 오전 1.5T(1.5)", 예전 출력의 ug/kg·T/100ug도 읽음
+  const drugRegex = /^(.+?)\s+([\d.]+)(mg|ug|mcg|T)\/(kg|Dog|Cat|Head)\s+(BID|SID|TID)(?:\s+(오전|오후|저녁))?\s+[\d.]+T(?:\/([\d.]+)(?:mg|ug|mcg))?(?:\([\d.]+\))?$/i;
+  const normUnit = (du, per) => {
+    const d = du.toLowerCase() === 't' ? 'T' : (du.toLowerCase() === 'mg' ? 'mg' : 'mcg');
+    const p = per.toLowerCase() === 'kg' ? 'kg' : (per.toLowerCase() === 'cat' ? 'Cat' : 'Dog');
+    return `${d}/${p}`;
+  };
 
   // 물약 블록: "2. 스멕타" / "smect 5ml/Head BID [for 5 days]" / "총 30ml" / "5cc 주사기"
   const liquids = [];
@@ -531,30 +548,18 @@ function parsePrescriptionText(rawText) {
 
     if (skipPatterns.some(p => p.test(line))) return;
 
-    let match = line.match(normalRegex);
+    const match = line.match(drugRegex);
     if (match) {
-      const [, rawName, dosage, dosageUnit, freq, timing, potency, potencyUnit] = match;
+      const [, rawName, dosage, du, per, freq, timing, potency] = match;
       const { name, grade } = splitGrade(rawName);
+      const isT = du.toUpperCase() === 'T';
+      if (!isT && !potency) { errors.push(`줄 ${idx + 1}: "${line}"`); return; }
       drugs.push({
         name,
         grade,
         dosage: parseFloat(dosage),
-        potency: parseFloat(potency),
-        freq: freq.toUpperCase(),
-        timing: timing || '',
-      });
-      return;
-    }
-
-    match = line.match(tPerKgRegex);
-    if (match && (line.toLowerCase().includes('bease') || line.toLowerCase().includes('bromeline'))) {
-      const [, rawName, dosage, freq, timing] = match;
-      const { name, grade } = splitGrade(rawName);
-      drugs.push({
-        name,
-        grade,
-        dosage: parseFloat(dosage),
-        potency: 1, // dummy
+        unit: normUnit(du, per),
+        potency: isT ? 1 : parseFloat(potency), // T 단위는 역가를 쓰지 않음
         freq: freq.toUpperCase(),
         timing: timing || ''
       });
@@ -630,16 +635,10 @@ function parseAndImport() {
 
   let previewHtml = '';
   drugs.forEach(d => {
-    const nLower = d.name.toLowerCase();
-    let unit = d.name.includes('(ug)') ? 'ug' : 'mg';
     const timingStr = d.timing ? ` · ${d.timing}` : '';
-    let detailStr = "";
-    
-    if (nLower.includes('bromeline') || nLower.includes('bease')) {
-        detailStr = `${d.dosage}T/kg · ${d.freq}${timingStr} · 역가 없음`;
-    } else {
-        detailStr = `${d.dosage}${unit}/kg · ${d.freq}${timingStr} · 역가 ${d.potency}${unit}`;
-    }
+    const detailStr = isTabletUnit(d.unit)
+      ? `${d.dosage}${d.unit} · ${d.freq}${timingStr} · 역가 없음`
+      : `${d.dosage}${d.unit} · ${d.freq}${timingStr} · 역가 ${d.potency}${potencyUnitOf(d.name)}`;
 
     previewHtml += `
       <div class="import-drug-row">
@@ -699,21 +698,13 @@ drugSearchInput.addEventListener('input', function() {
   const dosageEl = document.getElementById('dosage');
   if (dosageEl.dataset.auto === '1') { dosageEl.value = ''; delete dosageEl.dataset.auto; }
 
-  if (!val) { 
-      suggestionBox.style.display = 'none'; 
-      resetInputs();
-      updateDoseHint();
-      return; 
-  }
+  // 약 이름이 바뀌면 단위도 그 약의 기본 단위로 (Bromeline/Bease는 T/kg, (ug) 약은 mcg/kg)
+  setUnit(defaultUnitOf(this.value.trim()));
 
-  // Bromeline/Bease T/kg 로직 통합
-  if (val.includes('bromeline') || val.includes('bease')) {
-      document.getElementById('dosage').disabled = false;
-      document.getElementById('potency').disabled = true;
-      document.getElementById('dosage').placeholder = "T/kg 입력";
-      document.getElementById('potency').placeholder = "역가제외";
-  } else {
-      resetInputs();
+  if (!val) {
+      suggestionBox.style.display = 'none';
+      updateDoseHint();
+      return;
   }
 
   hideGradeSelector();
@@ -729,34 +720,22 @@ drugSearchInput.addEventListener('input', function() {
           const div = document.createElement('div');
           div.className = 'ac-item';
           
-          let unit = drug.name.includes('(ug)') ? 'ug' : 'mg';
-          let potencyDisplay = drug.potency ? `${drug.potency}${unit}` : '역가없음';
-          
-          if(drug.name.toLowerCase().includes('bromeline') || drug.name.toLowerCase().includes('bease')) {
-              potencyDisplay = 'T/kg 입력';
-          }
-          
+          const defUnit = defaultUnitOf(drug.name);
+          const potencyDisplay = isTabletUnit(defUnit) ? `${defUnit} 입력`
+            : (drug.potency ? `${drug.potency}${potencyUnitOf(drug.name)}` : '역가없음');
+
           const common = getCommonDose(drug.name);
           const commonTag = common
-            ? `<span class="ac-common">보통 ${common.dose} ${doseUnitOf(drug.name)}</span>`
+            ? `<span class="ac-common">보통 ${common.dose} ${defUnit}</span>`
             : '';
           div.innerHTML = `<strong>${escapeHtml(drug.name)}</strong> (${potencyDisplay})${commonTag}`;
           div.addEventListener('click', function() {
             drugSearchInput.value = drug.name;
-            const nLower = drug.name.toLowerCase();
             const dosageEl = document.getElementById('dosage');
 
-            // 클릭 시 역가 및 용량 UI 강제 세팅 (T/kg 통합)
-            if (nLower.includes('bromeline') || nLower.includes('bease')) {
-                dosageEl.disabled = false;
-                document.getElementById('potency').disabled = true;
-                document.getElementById('potency').value = "";
-                dosageEl.placeholder = "T/kg 입력";
-                document.getElementById('potency').placeholder = "역가제외";
-            } else {
-                resetInputs();
-                document.getElementById('potency').value = drug.potency;
-            }
+            // 클릭 시 기본 단위·역가 세팅 (T 단위는 역가 칸 잠금)
+            document.getElementById('potency').value = drug.potency || '';
+            setUnit(defUnit);
 
             // 평소 자주 쓰는 용량이 있는 약만 용량 칸에 자동 입력 (나머지는 빈칸)
             if (common) {
@@ -780,18 +759,52 @@ drugSearchInput.addEventListener('input', function() {
   }
 });
 
-// ── 참고 용량 안내 ──
-function doseUnitOf(name) {
-  const n = name.toLowerCase();
+// ── 단위 ──
+// 단위: mg/kg, mcg/kg, T/kg, mg/Dog, T/Dog, mg/Cat, T/Cat
+// 역가는 약의 원래 단위(이름에 "(ug)"가 있으면 mcg/T, 아니면 mg/T)
+function isTabletUnit(unit) { return String(unit).startsWith('T/'); }
+function isPerHead(unit) { return !String(unit).endsWith('/kg'); }
+function potencyUnitOf(name) { return String(name).includes('(ug)') ? 'mcg' : 'mg'; }
+function defaultUnitOf(name) {
+  const n = String(name).toLowerCase();
   if (n.includes('bromeline') || n.includes('bease')) return 'T/kg';
-  return name.includes('(ug)') ? 'ug/kg' : 'mg/kg';
+  return String(name).includes('(ug)') ? 'mcg/kg' : 'mg/kg';
+}
+// 1회 투여 정제 수
+function tabletsPerDose(drug, weight) {
+  const u = drug.unit || defaultUnitOf(drug.name);
+  const amount = isPerHead(u) ? drug.dosage : weight * drug.dosage;  // T 또는 mg 또는 mcg
+  if (isTabletUnit(u)) return amount;
+  const potMcg = potencyUnitOf(drug.name) === 'mcg' ? drug.potency : drug.potency * 1000;
+  const amtMcg = u.startsWith('mcg') ? amount : amount * 1000;
+  return amtMcg / potMcg;
+}
+function setUnit(unit) {
+  const sel = document.getElementById('doseUnit');
+  sel.value = unit;
+  onUnitChange();
+}
+function onUnitChange() {
+  const unit = document.getElementById('doseUnit').value;
+  const pot = document.getElementById('potency');
+  pot.disabled = isTabletUnit(unit);
+  pot.placeholder = pot.disabled ? '역가 제외' : '0.0';
+  const dosageEl = document.getElementById('dosage');
+  dosageEl.placeholder = unit;
+  // 평소 용량 자동 입력은 기본 단위 기준이므로, 다른 단위로 바꾸면 지움
+  if (dosageEl.dataset.auto === '1' && unit !== defaultUnitOf(drugSearchInput.value.trim())) {
+    dosageEl.value = ''; delete dosageEl.dataset.auto;
+  }
+  updateDoseHint();
 }
 
-function doseWarningText(name, dosage) {
+// ── 참고 용량 안내 (참고 범위·평소 용량은 약의 기본 단위 기준이라, 다른 단위면 표시하지 않음) ──
+function doseWarningText(name, dosage, unit) {
+  if (unit && unit !== defaultUnitOf(name)) return '';
   const r = getDoseRange(name);
   const st = getDoseStatus(name, dosage);
   if (!r || !st || st === 'ok') return '';
-  const u = doseUnitOf(name);
+  const u = defaultUnitOf(name);
   const range = `${r.min}~${r.max} ${u}`;
   if (st === 'severe') return `${dosage} ${u}: 참고 범위(${range})와 차이가 매우 큽니다. 소수점·단위 오기 가능성`;
   return `${dosage} ${u}: 참고 범위(${range})보다 ${st === 'high' ? '높음' : '낮음'}`;
@@ -802,12 +815,12 @@ function updateDoseHint() {
   const name = drugSearchInput.value.trim();
   const r = getDoseRange(name);
   hint.className = 'dose-hint';
-  if (!r) { hint.innerHTML = ''; return; }
+  const u = defaultUnitOf(name);
+  if (!r || document.getElementById('doseUnit').value !== u) { hint.innerHTML = ''; return; }
   const dosage = parseFloat(document.getElementById('dosage').value);
   const st = getDoseStatus(name, dosage);
-  const u = doseUnitOf(name);
   const msg = (st && st !== 'ok')
-    ? '⚠ ' + escapeHtml(doseWarningText(name, dosage))
+    ? '⚠ ' + escapeHtml(doseWarningText(name, dosage, u))
     : `참고 용량 (1회): <strong>${r.min}~${r.max} ${u}</strong>`;
   hint.innerHTML = msg + (r.note ? `<span class="dh-note">${escapeHtml(r.note)}</span>` : '');
   hint.classList.add('show');
@@ -819,12 +832,7 @@ document.getElementById('dosage').addEventListener('input', function() {
   updateDoseHint();
 });
 
-function resetInputs() {
-    document.getElementById('dosage').disabled = false;
-    document.getElementById('potency').disabled = false;
-    document.getElementById('dosage').placeholder = "0.0";
-    document.getElementById('potency').placeholder = "0.0";
-}
+function resetInputs() { setUnit('mg/kg'); }
 
 document.addEventListener('click', function(e) {
   if (e.target !== drugSearchInput) suggestionBox.style.display = 'none';
@@ -928,17 +936,17 @@ function addDrug() {
     return;
   }
 
-  const nLower = name.toLowerCase();
+  const unit = document.getElementById('doseUnit').value;
 
-  // 특수 약물에 대한 필수값 검증 예외 처리 (Bypass)
-  if (nLower.includes('bromeline') || nLower.includes('bease')) {
-      if (isNaN(dosage)) {
-          alert(`${name}의 처방 용량(T/kg)을 직접 입력해주세요.`);
+  // T 단위(T/kg, T/Dog, T/Cat)는 역가 없이 정제 수로 계산
+  if (isTabletUnit(unit)) {
+      if (isNaN(dosage) || dosage <= 0) {
+          alert(`${name}의 처방 용량(${unit})을 입력해주세요.`);
           return;
       }
       potency = 1; // 역가 무시용 더미값
   } else {
-      if (isNaN(dosage) || isNaN(potency)) {
+      if (isNaN(dosage) || isNaN(potency) || potency <= 0) {
         alert("약물 이름, 용량, 역가를 정확히 입력해주세요.");
         return;
       }
@@ -951,7 +959,7 @@ function addDrug() {
     return;
   }
 
-  const warnText = doseWarningText(name, dosage);
+  const warnText = doseWarningText(name, dosage, unit);
   if (warnText) {
     const severe = getDoseStatus(name, dosage) === 'severe';
     const msg = (severe ? '⛔ 용량을 다시 확인하세요\n\n' : '⚠ 용량 확인\n\n') + `${name}\n${warnText}\n\n그래도 추가하시겠습니까?`;
@@ -961,7 +969,7 @@ function addDrug() {
     }
   }
 
-  prescribedDrugs.push({ name, dosage, potency, freq, timing, grade: grade || null });
+  prescribedDrugs.push({ name, dosage, unit, potency, freq, timing, grade: grade || null });
 
   // 추가 완료 후 UI 초기화
   drugSearchInput.value = "";
@@ -1154,31 +1162,18 @@ function render() {
     let listDetailText = "";
     let outputLine = "";
 
-    const nLower = drug.name.toLowerCase();
     const gradeTag = drug.grade ? `[${drug.grade}] ` : '';
-    let unit = drug.name.includes('(ug)') ? 'ug' : 'mg';
+    const unit = drug.unit || defaultUnitOf(drug.name);
+    const fNum = drug.freq === "BID" ? 2 : (drug.freq === "TID" ? 3 : 1);
+    const multiplier = hasSid ? days : days * fNum;
+    totalRaw = tabletsPerDose(drug, weight) * multiplier;
+    finalQty = calculateFinalQty(totalRaw);
+    listDetailText = `${unit} | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
+    const qtyPart = isTabletUnit(unit) ? `${finalQty}T` : `${finalQty}T/${drug.potency}${potencyUnitOf(drug.name)}`;
+    outputLine = `${drug.name} ${gradeTag}${drug.dosage}${unit} ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${qtyPart}(${Number(totalRaw.toFixed(2))})`;
 
-    // Bromeline과 Bease 모두 동일한 T/kg 로직 적용
-    if (nLower.includes('bromeline') || nLower.includes('bease')) {
-        const unitT = weight * drug.dosage; 
-        let fNum = drug.freq === "BID" ? 2 : (drug.freq === "TID" ? 3 : 1);
-        let multiplier = hasSid ? days : days * fNum;
-        totalRaw = unitT * multiplier;
-        finalQty = calculateFinalQty(totalRaw);
-        listDetailText = `T/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
-        outputLine = `${drug.name} ${gradeTag}${drug.dosage}T/kg ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${finalQty}T(${Number(totalRaw.toFixed(2))})`;
-    } else {
-        const unitT = (weight * drug.dosage) / drug.potency;
-        let fNum = drug.freq === "BID" ? 2 : (drug.freq === "TID" ? 3 : 1);
-        let multiplier = hasSid ? days : days * fNum;
-        totalRaw = unitT * multiplier;
-        finalQty = calculateFinalQty(totalRaw);
-        listDetailText = `${unit}/kg | ${drug.freq} ${drug.timing ? '('+drug.timing+')' : ''}`;
-        outputLine = `${drug.name} ${gradeTag}${drug.dosage}${unit}/kg ${drug.freq} ${drug.timing ? drug.timing + ' ' : ''}${finalQty}T/${drug.potency}${unit}(${Number(totalRaw.toFixed(2))})`;
-    }
-
-    const st = getDoseStatus(drug.name, drug.dosage);
-    const warnText = doseWarningText(drug.name, drug.dosage);
+    const warnText = doseWarningText(drug.name, drug.dosage, unit);
+    const st = warnText ? getDoseStatus(drug.name, drug.dosage) : null;
     const flagCls = st === 'severe' ? 'danger' : 'warn';
     const flagHtml = warnText
       ? `<span class="dose-flag ${flagCls}" title="${escapeHtml(warnText)}">${st === 'severe' ? '용량 재확인' : (st === 'high' ? '용량 높음' : '용량 낮음')}</span>`
@@ -1325,17 +1320,11 @@ function buildSheetsPayload() {
     weight: weight,
     days: days,
     drugs: prescribedDrugs.map(drug => {
-      const nLower = drug.name.toLowerCase();
-      let totalQty = 0;
-      let unit = drug.name.includes('(ug)') ? 'ug' : 'mg';
       const multiplier = hasSid ? days : days * (drug.freq === 'BID' ? 2 : (drug.freq === 'TID' ? 3 : 1));
-
-      if (nLower.includes('bromeline') || nLower.includes('bease')) {
-        totalQty = calculateFinalQty(weight * drug.dosage * multiplier);
-        unit = 'T';
-      } else {
-        totalQty = calculateFinalQty((weight * drug.dosage) / drug.potency * multiplier);
-      }
+      const totalQty = calculateFinalQty(tabletsPerDose(drug, weight) * multiplier);
+      // 시트 단위 열: 예전 기록과 맞춤(mg/kg → 'mg', mcg/kg → 'ug', T/kg → 'T'), 두당 단위는 그대로('mg/Dog', 'T/Cat' 등)
+      const u = drug.unit || defaultUnitOf(drug.name);
+      const unit = ({ 'mg/kg': 'mg', 'mcg/kg': 'ug', 'T/kg': 'T' })[u] || u;
 
       return {
         name: drug.name,
