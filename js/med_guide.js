@@ -152,7 +152,8 @@ const MED_GUIDE = {
 
 // 물약 (LIQUID_DB의 en 이름, 소문자). 가루약과 같이 나가면 SEPARATE(간격) 안내가 붙는다.
 const MED_GUIDE_LIQUID = {
-  "smect":   { watch: ['CONSTIP'], separate: true, ref: 'KR_LABEL 스멕타현탁액' },
+  // stopIfConstip: 변비가 생기면 이 물약만 중단 (따로 담긴 병이라 가루약은 그대로) — 원장 지침
+  "smect":   { watch: ['CONSTIP'], separate: true, stopIfConstip: true, ref: 'KR_LABEL 스멕타현탁액 / CLINIC(변비 시 중단)' },
   "almagel": { watch: ['STOOL'],   separate: true, ref: 'KR_LABEL 알마겔현탁액' }
 };
 
@@ -201,6 +202,12 @@ function buildMedGuideText(drugs, opts) {
   if (liquids.length) {
     L.push('- 물약은 먹이기 전에 잘 흔들고, 함께 드린 주사기로 양을 재서 입 옆쪽으로 천천히 넣어 주세요.');
   }
+  liquids.forEach(q => {
+    const g = getLiquidGuide(q.en);
+    if (g && g.stopIfConstip) {
+      L.push(`- 변비가 생기면 ${liquids.length > 1 ? `물약(${q.ko})은` : '물약은'} 그만 먹여 주세요.`);
+    }
+  });
 
   const notes = [], watch = [], callKeys = [];
   const add = (arr, v) => { if (v && !arr.includes(v)) arr.push(v); };
