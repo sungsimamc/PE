@@ -10,147 +10,224 @@
 <script src="../js/drugs.js"></script>
 
 <style>
-/* 자동완성 검색창 전용 스타일 */
+/* Design (2026-12-07): awesome-design-md의 Notion DESIGN.md를 바탕으로 병원 로고 톤에 맞춤.
+   따뜻한 회백 바탕 + 흰 작업면 + 얇은 선, 액션 색은 로고 청록 파랑 하나(대비 위해 조금 진하게),
+   로고 빨강은 '용량 재확인'에만. 버튼·입력 8px, 카드 12px, 그림자는 떠 있는 목록에만.
+   이 페이지 안에서만 덮어씀 — 신체검사·사료 계산기가 같이 쓰는 common.css는 그대로. */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+
+:root {
+  --bg:             #f7f6f3;
+  --canvas:         #ffffff;
+  --surface-soft:   #f6f5f4;
+  --surface-strong: #efede9;
+  --hairline:       #e5e3df;
+  --hairline-soft:  #ede9e4;
+  --hairline-dark:  #c8c4be;
+  --ink:            #1a1a1a;
+  --body-c:         #37352f;
+  --slate:          #5d5b54;
+  --muted:          #787671;
+  --stone:          #a4a097;
+  --primary:        #1d7896;
+  --primary-press:  #165f77;
+  --primary-light:  #e8f2f6;
+  --primary-mid:    #b9d6e1;
+  --alert:          #c8102e;
+  --alert-light:    #fdecee;
+  --alert-mid:      #f3b8c0;
+  --warn-ink:       #793400;
+  --warn-bg:        #fff1e3;
+  --warn-line:      #f0c9a0;
+  --ok-ink:         #1f6b34;
+  --ok-bg:          #e3f4e8;
+  --ok-line:        #a9d9b6;
+  --sans: Pretendard, 'Noto Sans KR', 'Inter', -apple-system, 'Malgun Gothic', sans-serif;
+  --mono: Pretendard, 'Inter', 'Malgun Gothic', sans-serif;
+  --r: 12px; --rb: 8px; --ri: 8px;
+  --ring: 0 0 0 3px rgba(29,120,150,.16);
+}
+
+body { background: var(--bg); color: var(--body-c); font-family: var(--sans); font-size: 14px; }
+.num, .rx-calc, .dose-edit, #outputText, .prog-text { font-variant-numeric: tabular-nums; }
+
+/* 헤더 */
+.app-header { height: 56px; padding: 0 24px; border-bottom: 1px solid var(--hairline); }
+.hdr-logo { height: 32px; }
+.hdr-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.hdr-back { color: var(--muted); font-weight: 500; margin-right: 6px; }
+.prog-text { font-size: 12px; font-weight: 600; color: var(--slate); background: var(--surface-soft);
+  border: 1px solid var(--hairline); border-radius: 999px; padding: 3px 10px; font-family: var(--sans); }
+
+.page { max-width: 760px; padding: 24px 20px 104px; }
+
+/* 카드 */
+.sc { border: 1px solid var(--hairline); border-radius: var(--r); margin-bottom: 16px; overflow: visible; }
+.sc-hdr { padding: 14px 20px; border-bottom: 1px solid var(--hairline-soft); gap: 8px; }
+.sc-bar { display: none; }
+.sc-tt { font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -0.1px; }
+.sc-sub { display: none; }
+.sc-body { padding: 16px 20px 20px; gap: 14px; }
+
+/* 기본 정보 */
+.pt-bar { border-radius: var(--r); border: 1px solid var(--hairline); padding: 14px 20px; gap: 16px; margin-bottom: 16px; align-items: flex-end; }
+.pt-label { font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: 0; text-transform: none; align-self: center; margin-right: 4px; }
+.pt-field { gap: 6px; }
+.pt-field label, .el { font-size: 12px; font-weight: 500; color: var(--slate); letter-spacing: 0; }
+.es { display: none; }
+
+/* 입력 */
+.pt-field input, .pt-field select, .mi {
+  height: 40px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--ink);
+  border: 1px solid var(--hairline-dark); border-radius: var(--ri); background: var(--canvas);
+  font-family: var(--sans); transition: border-color .15s, box-shadow .15s;
+}
+.pt-field input:focus, .pt-field select:focus, .mi:focus { border-color: var(--primary); box-shadow: var(--ring); outline: none; }
+.pt-field input:disabled { background: var(--surface-soft); color: var(--stone); border-color: var(--hairline); }
+.pt-field input::placeholder, .mi::placeholder { color: var(--stone); font-weight: 400; }
+textarea.mi { height: auto; padding: 10px 12px; line-height: 1.6; }
+.pt-bar input { width: 96px; }
+.pt-bar #ptName { width: 140px; }
+
+/* 입력 줄: 라벨 위, 입력 아래 */
+.er { grid-template-columns: 1fr; gap: 6px; padding: 0; border: none; }
+.er:hover { background: none; border-color: transparent; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+
+/* 자동완성 */
 .ac-wrap { position: relative; width: 100%; }
 .ac-list {
-  position: absolute; top: 100%; left: 0; right: 0; z-index: 99;
-  background: var(--canvas); border: 1px solid var(--hairline-dark);
-  max-height: 200px; overflow-y: auto; border-radius: var(--rb);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: none; margin-top: 4px;
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 99; display: none; margin-top: 6px;
+  background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--rb);
+  max-height: 280px; overflow-y: auto; padding: 4px;
+  box-shadow: rgba(15,15,15,.12) 0 12px 32px -8px;
 }
-.ac-item { padding: 10px 12px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--hairline); }
-.ac-item:last-child { border-bottom: none; }
-.ac-item:hover, .ac-item.active { background: var(--surface-soft); color: var(--primary); }
-.ac-item strong { color: var(--ink); }
+.ac-item { padding: 9px 10px; font-size: 14px; cursor: pointer; border-radius: 6px; color: var(--slate); display: flex; align-items: baseline; gap: 6px; }
+.ac-item:hover, .ac-item.active { background: var(--primary-light); color: var(--primary-press); }
+.ac-item strong { color: var(--ink); font-weight: 600; }
+.ac-item .ac-common { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
-/* 처방 목록 */
-.rx-item {
-  background: var(--surface-soft); border: 1px solid var(--hairline);
-  border-radius: var(--r); padding: 12px; margin-bottom: 8px;
-}
-.rx-item-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
-.rx-name { font-size: 13px; font-weight: 600; color: var(--ink); }
-.rx-detail { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.rx-calc {
-  background: var(--canvas); border: 1px dashed var(--hairline-dark); border-radius: 4px;
-  padding: 6px 8px; font-family: var(--mono); font-size: 11px; color: var(--muted);
-  display: flex; justify-content: space-between;
-}
-.rx-calc strong { color: var(--primary); }
-.del-btn { color: var(--muted); cursor: pointer; background: none; border: none; font-size: 16px; line-height: 1; padding: 0 4px; }
-.del-btn:hover { color: var(--alert); }
+/* 버튼 */
+.btn { height: 38px; padding: 0 16px; font-size: 14px; font-weight: 500; border-radius: var(--rb);
+  border: 1px solid var(--hairline-dark); background: var(--canvas); color: var(--ink); }
+.btn:hover { background: var(--surface-soft); border-color: var(--hairline-dark); }
+.btn-p { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-p:hover { background: var(--primary-press); border-color: var(--primary-press); }
+.btn-ghost { color: var(--slate); }
+.btn-d:hover { color: var(--alert); border-color: var(--alert-mid); background: var(--alert-light); }
+.btn-add { width: 100%; height: 44px; font-size: 15px; font-weight: 600; margin-top: 2px; }
 
 /* 참고 용량 안내 · 경고 */
 .dose-hint {
-  display: none; margin-top: 10px; padding: 8px 12px; border-radius: var(--r);
-  font-size: 12px; line-height: 1.5; background: #F0F7FA; border: 1px solid #CFE3EA; color: var(--body-c);
+  display: none; padding: 10px 14px; border-radius: var(--rb); font-size: 13px; line-height: 1.55;
+  background: var(--surface-soft); border: 1px solid var(--hairline); color: var(--body-c);
 }
+.dose-hint strong { color: var(--ink); }
 .dose-hint.show { display: block; }
-.dose-hint.warn { background: #FFF8E1; border-color: #FFD54F; color: #7A4F00; }
-.dose-hint.danger { background: #FFEBEE; border-color: #EF9A9A; color: #B71C1C; font-weight: 600; }
-.dose-hint .dh-note { display: block; font-size: 11px; opacity: .85; margin-top: 2px; }
-.dose-flag { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
-.dose-flag.warn { background: #FFF8E1; color: #7A4F00; border: 1px solid #FFD54F; }
-.dose-flag.danger { background: #FFEBEE; color: #B71C1C; border: 1px solid #EF9A9A; }
-.rx-item.is-warn { border-color: #FFD54F; }
-.rx-item.is-danger { border-color: #EF9A9A; background: #FFF5F5; }
-.dose-edit {
-  width: 64px; padding: 2px 6px; font-size: 12px; font-family: var(--mono);
-  border: 1px solid var(--hairline-dark); border-radius: 4px; background: var(--canvas); color: var(--ink);
+.dose-hint.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.dose-hint.warn strong { color: var(--warn-ink); }
+.dose-hint.danger { background: var(--alert-light); border-color: var(--alert-mid); color: var(--alert); font-weight: 600; }
+.dose-hint .dh-note { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; font-weight: 400; }
+.dose-flag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; margin-left: 4px; }
+.dose-flag.warn { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+.dose-flag.danger { background: var(--alert-light); color: var(--alert); border: 1px solid var(--alert-mid); }
+
+/* 정품/가품 선택 */
+.grade-wrap { display: none; padding: 12px 14px; background: var(--surface-soft); border: 1px solid var(--hairline); border-radius: var(--rb); }
+.grade-wrap.show { display: block; }
+.grade-label { font-size: 12px; font-weight: 600; color: var(--slate); margin-bottom: 8px; }
+.grade-btns { display: flex; gap: 8px; }
+.grade-btn {
+  flex: 1; height: 38px; font-size: 14px; font-weight: 600; font-family: var(--sans);
+  border: 1px solid var(--hairline-dark); border-radius: var(--rb);
+  background: var(--canvas); color: var(--slate); cursor: pointer; transition: all .15s;
 }
-.dose-edit:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(30,140,170,.12); }
-.rx-detail { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.grade-btn:hover { border-color: var(--primary); color: var(--primary); }
+.grade-btn.selected-정품 { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-ink); }
+.grade-btn.selected-가품 { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.grade-tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+.grade-tag.g-정품 { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+.grade-tag.g-가품 { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+
+/* 처방 목록 */
+.rx-list { min-height: 72px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.rx-empty { text-align: center; padding: 28px 0; color: var(--stone); font-size: 13px;
+  border: 1px dashed var(--hairline); border-radius: var(--rb); }
+.rx-item { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--rb); padding: 12px 14px; margin: 0; }
+.rx-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.rx-name { font-size: 15px; font-weight: 600; color: var(--ink); }
+.rx-detail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.rx-detail.warn-text { color: var(--warn-ink); }
+.rx-detail.danger-text { color: var(--alert); }
+.rx-qty { font-size: 20px; font-weight: 700; color: var(--primary); letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
+.rx-qty small { font-size: 12px; font-weight: 600; margin-left: 2px; color: var(--muted); }
+.rx-side { display: flex; align-items: center; gap: 10px; }
+.rx-calc {
+  background: var(--surface-soft); border-radius: 6px; padding: 6px 10px;
+  font-family: var(--sans); font-size: 12px; color: var(--muted);
+  display: flex; justify-content: space-between;
+}
+.rx-calc strong { color: var(--ink); font-weight: 600; }
+.del-btn { color: var(--stone); cursor: pointer; background: none; border: none; font-size: 16px; line-height: 1;
+  width: 28px; height: 28px; border-radius: 6px; }
+.del-btn:hover { color: var(--alert); background: var(--alert-light); }
+.rx-item.is-warn { border-color: var(--warn-line); }
+.rx-item.is-danger { border-color: var(--alert-mid); background: #fffafa; }
+.dose-edit {
+  width: 72px; height: 30px; padding: 0 8px; font-size: 14px; font-weight: 600; font-family: var(--sans);
+  border: 1px solid var(--hairline-dark); border-radius: 6px; background: var(--canvas); color: var(--ink);
+}
+.dose-edit:focus { outline: none; border-color: var(--primary); box-shadow: var(--ring); }
+
+/* 출력 */
+.out-wrap { border-top: 1px solid var(--hairline-soft); padding-top: 16px; }
+.out-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.out-title { font-size: 12px; font-weight: 500; color: var(--slate); }
+.out-chk { font-size: 13px; font-weight: 500; color: var(--body-c); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.out-chk input { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
+#outputText { min-height: 140px; font-size: 13px; background: var(--surface-soft); color: var(--ink); border-color: var(--hairline); }
 
 /* 상태 뱃지 */
-.badge-sync { font-size: 10px; background: #FFF4E5; border: 1px solid #FFE0B2; color: #E65100; padding: 2px 6px; border-radius: 4px; display: none; }
+.badge-sync { margin-left: auto; font-size: 12px; font-weight: 600; background: var(--warn-bg); border: 1px solid var(--warn-line);
+  color: var(--warn-ink); padding: 2px 8px; border-radius: 6px; display: none; }
 .badge-sync.show { display: inline-block; }
 
-/* ── 정품/가품 선택 UI ── */
-.grade-wrap {
-  display: none;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: #FFFBF0;
-  border: 1px solid #FFE0B2;
-  border-radius: var(--r);
-}
-.grade-wrap.show { display: block; }
-.grade-label { font-size: 11px; font-weight: 600; color: #E65100; margin-bottom: 8px; }
-.grade-btns { display: flex; gap: 6px; }
-.grade-btn {
-  flex: 1; padding: 7px 0; font-size: 12px; font-weight: 600;
-  border: 1px solid var(--hairline-dark); border-radius: var(--r);
-  background: var(--canvas); color: var(--muted); cursor: pointer;
-  transition: all 0.15s;
-}
-.grade-btn:hover { border-color: #E65100; color: #E65100; }
-.grade-btn.selected-정품 { background: #E8F5E9; border-color: #66BB6A; color: #2E7D32; }
-.grade-btn.selected-가품 { background: #FFF3E0; border-color: #FFA726; color: #E65100; }
-
-/* ── 기존 처방 불러오기 섹션 전용 스타일 ── */
-.sc-collapsible .sc-body {
-  display: none;
-}
-.sc-collapsible.is-open .sc-body {
-  display: block;
-}
-
-.sc-hdr-btn {
-  background: none; border: none; cursor: pointer;
-  display: flex; align-items: center; gap: 0; width: 100%; padding: 0;
-  text-align: left;
-}
-.sc-chevron {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--muted);
-  transition: transform 0.2s ease;
-  padding-right: 2px;
-}
-.sc-collapsible.is-open .sc-chevron {
-  transform: rotate(180deg);
-}
-
-.new-badge {
-  font-size: 9px; background: #E6F7F1; border: 1px solid #A3D9C5;
-  color: #0F6E56; padding: 2px 6px; border-radius: 4px;
-  font-weight: 600; letter-spacing: 0.3px; margin-left: 6px;
-  vertical-align: middle;
-}
-
-.import-result {
-  margin-top: 10px;
-  background: #F0FBF7;
-  border: 1px solid #A3D9C5;
-  border-radius: var(--r);
-  padding: 10px 12px;
-  display: none;
-}
+/* 기존 처방 불러오기 (접힘) */
+.sc-collapsible .sc-hdr { border-bottom: none; }
+.sc-collapsible.is-open .sc-hdr { border-bottom: 1px solid var(--hairline-soft); }
+.sc-collapsible .sc-body { display: none; }
+.sc-collapsible.is-open .sc-body { display: flex; }
+.sc-hdr-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; width: 100%; padding: 0; text-align: left; font-family: var(--sans); }
+.sc-chevron { margin-left: auto; font-size: 12px; color: var(--muted); transition: transform .2s ease; }
+.sc-collapsible.is-open .sc-chevron { transform: rotate(180deg); }
+.import-actions { display: flex; gap: 8px; }
+.import-result { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: var(--rb); padding: 12px 14px; display: none; }
 .import-result.show { display: block; }
-.import-result-title {
-  font-size: 11px; font-weight: 600; color: #0F6E56; margin-bottom: 8px;
-}
-.import-drug-row {
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--canvas); border: 1px solid var(--hairline);
-  border-radius: 4px; padding: 6px 8px; margin-bottom: 5px;
-}
+.import-result-title { font-size: 13px; font-weight: 600; color: var(--ok-ink); margin-bottom: 8px; }
+.import-drug-row { display: flex; justify-content: space-between; align-items: center; background: var(--canvas);
+  border: 1px solid var(--hairline); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
 .import-drug-row:last-child { margin-bottom: 0; }
-.import-drug-name { font-size: 12px; font-weight: 600; color: var(--ink); }
-.import-drug-detail { font-size: 10px; color: var(--muted); margin-top: 1px; }
-.import-drug-status { font-size: 10px; color: #1D9E75; font-weight: 500; }
-
-.import-error {
-  margin-top: 8px;
-  background: #FFF5F5;
-  border: 1px solid #FFCDD2;
-  border-radius: var(--r);
-  padding: 8px 12px;
-  font-size: 11px;
-  color: #C62828;
-  display: none;
-}
+.import-drug-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.import-drug-detail { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.import-drug-status { font-size: 12px; color: var(--ok-ink); font-weight: 600; }
+.import-error { background: var(--alert-light); border: 1px solid var(--alert-mid); border-radius: var(--rb);
+  padding: 10px 14px; font-size: 13px; color: var(--alert); display: none; }
 .import-error.show { display: block; }
+
+/* 하단 바 */
+.bot { padding: 12px 24px; border-top: 1px solid var(--hairline); }
+.bot-stat { font-size: 13px; color: var(--muted); }
+.btn-row { gap: 8px; }
+
+@media (max-width: 580px) {
+  .page { padding: 16px 12px 104px; }
+  .sc-hdr, .sc-body, .pt-bar { padding-left: 14px; padding-right: 14px; }
+  .pt-bar input, .pt-bar #ptName { width: 100%; }
+  .pt-bar .pt-field { flex: 1 1 30%; }
+  .pt-label { flex-basis: 100%; }
+  .bot { padding: 10px 12px; }
+  .btn { padding: 0 12px; }
+}
 </style>
 </head>
 <body>
@@ -159,7 +236,7 @@
   <a href="../index.html" class="hdr-left">
     <img src="../로고_사진.png" alt="성심동물의료센터" class="hdr-logo">
     <div class="hdr-div"></div>
-    <span class="hdr-title">〈 뒤로 (홈) | 처방전 발행</span>
+    <span class="hdr-title"><span class="hdr-back">〈 홈</span>처방전 발행</span>
   </a>
   <div class="hdr-right">
     <span class="prog-text" id="rxCount">0개 약물</span>
@@ -171,41 +248,29 @@
   <div class="sc sc-collapsible" id="importSection">
     <div class="sc-hdr">
       <button class="sc-hdr-btn" onclick="toggleImportSection()" aria-expanded="false" aria-controls="importBody">
-        <div class="sc-bar" style="background: #1D9E75;"></div>
-        <div style="margin-left: 10px;">
-          <div class="sc-tt">
-            기존 처방 불러오기
-            <span class="new-badge">NEW</span>
-          </div>
-          <div class="sc-sub">Import Previous Prescription</div>
-        </div>
+        <span class="sc-tt">기존 처방 불러오기</span>
         <span class="sc-chevron">▾</span>
       </button>
     </div>
 
     <div class="sc-body" id="importBody">
       <div class="er">
-        <div>
-          <div class="el">처방전 텍스트</div>
-          <div class="es">이전 출력 결과를 그대로 붙여넣기</div>
-        </div>
-        <div class="ec">
-          <textarea
-            id="importText"
-            class="mi"
-            style="height: 100px; font-family: var(--mono); font-size: 12px;"
-            placeholder="예시:
+        <label class="el" for="importText">처방전 텍스트 — 이전 출력 결과를 그대로 붙여넣기</label>
+        <textarea
+          id="importText"
+          class="mi"
+          style="height: 120px;"
+          placeholder="예시:
 Rx)
 엘리 / 7.5kg
 AMC 12.5mg/kg BID 2.5T/125mg(2.45)
 Bease 0.05T/kg BID 1T(0.75)
 Bromeline 0.1T/kg SID 0.75T(0.75)
 PO for 5 days"></textarea>
-        </div>
       </div>
 
-      <div style="display: flex; gap: 8px; margin-top: 4px;">
-        <button class="btn btn-ghost btn-d" style="flex: 0 0 auto;" onclick="clearImport()">초기화</button>
+      <div class="import-actions">
+        <button class="btn btn-ghost btn-d" onclick="clearImport()">초기화</button>
         <button class="btn btn-p" style="flex: 1;" onclick="parseAndImport()">약물 추출 후 목록에 추가</button>
       </div>
 
@@ -217,60 +282,60 @@ PO for 5 days"></textarea>
       <div id="importError" class="import-error"></div>
     </div>
   </div>
+
   <div class="pt-bar">
     <span class="pt-label">기본 정보</span>
     <div class="pt-field">
-      <label>환자명 (선택)</label>
-      <input type="text" id="ptName" placeholder="환자명" autocomplete="off" oninput="render()" style="min-width:70px;">
+      <label for="ptName">환자명 (선택)</label>
+      <input type="text" id="ptName" placeholder="환자명" autocomplete="off" oninput="render()">
     </div>
     <div class="pt-field">
-      <label>체중 (kg)</label>
-      <input type="number" id="weight" step="0.01" placeholder="0.00" oninput="render()" style="width:70px;">
+      <label for="weight">체중 (kg)</label>
+      <input type="number" id="weight" step="0.01" placeholder="0.00" oninput="render()">
     </div>
     <div class="pt-field">
-      <label>처방 일수</label>
-      <input type="number" id="days" placeholder="0" oninput="render()" style="width:70px;">
+      <label for="days">처방 일수</label>
+      <input type="number" id="days" placeholder="0" oninput="render()">
     </div>
   </div>
 
   <div class="sc">
     <div class="sc-hdr">
-      <div class="sc-bar"></div>
-      <div><div class="sc-tt">약물 추가</div><div class="sc-sub">Add Prescription</div></div>
+      <div class="sc-tt">약물 추가</div>
     </div>
     <div class="sc-body">
       <div class="er">
-        <div><div class="el">약물 검색</div><div class="es">이름 입력</div></div>
-        <div class="ec ac-wrap">
+        <label class="el" for="drugSearch">약물 검색</label>
+        <div class="ac-wrap">
           <input type="text" class="mi" id="drugSearch" placeholder="약물명 검색 (예: AMC, Bease...)" autocomplete="off">
           <div id="suggestionBox" class="ac-list"></div>
         </div>
       </div>
 
-      <div class="er" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; align-items: start;">
+      <div class="form-grid">
         <div class="pt-field">
-          <label>용량 (mg/kg, ug/kg, T/kg)</label>
-          <input type="number" id="dosage" step="0.001" placeholder="0.0" style="width: 100%;">
+          <label for="dosage">용량 (mg/kg, ug/kg, T/kg)</label>
+          <input type="number" id="dosage" step="0.001" placeholder="0.0">
         </div>
         <div class="pt-field">
-          <label>역가 (mg/T, ug/T)</label>
-          <input type="number" id="potency" step="0.001" placeholder="0.0" style="width: 100%;">
+          <label for="potency">역가 (mg/T, ug/T)</label>
+          <input type="number" id="potency" step="0.001" placeholder="0.0">
         </div>
       </div>
       <div id="doseHint" class="dose-hint" role="status"></div>
 
-      <div class="er" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; align-items: start;">
+      <div class="form-grid">
         <div class="pt-field">
-          <label>투약 횟수</label>
-          <select id="freq" onchange="toggleTiming()" style="width: 100%;">
+          <label for="freq">투약 횟수</label>
+          <select id="freq" onchange="toggleTiming()">
             <option value="BID">BID (1일 2회)</option>
             <option value="SID">SID (1일 1회)</option>
             <option value="TID">TID (1일 3회)</option>
           </select>
         </div>
         <div class="pt-field" id="timingContainer" style="display:none;">
-          <label>SID 타이밍</label>
-          <select id="timing" style="width: 100%;">
+          <label for="timing">SID 타이밍</label>
+          <select id="timing">
             <option value="오전">오전</option>
             <option value="오후">오후</option>
             <option value="저녁">저녁</option>
@@ -283,31 +348,30 @@ PO for 5 days"></textarea>
         <div class="grade-btns" id="gradeBtns"></div>
       </div>
 
-      <button class="btn btn-p" style="margin-top:10px;" onclick="addDrug()">+ 처방 리스트에 추가</button>
+      <button class="btn btn-p btn-add" onclick="addDrug()">+ 처방 리스트에 추가</button>
     </div>
   </div>
 
   <div class="sc">
     <div class="sc-hdr">
-      <div class="sc-bar" style="background:var(--ink);"></div>
-      <div><div class="sc-tt">처방 목록 및 결과</div><div class="sc-sub">Preview & Output</div></div>
+      <div class="sc-tt">처방 목록 및 결과</div>
       <span id="syncBadge" class="badge-sync">SID 동기화 적용됨</span>
     </div>
 
     <div class="sc-body">
-      <div id="drugList" style="min-height:80px; max-height:280px; overflow-y:auto;">
-        <div style="text-align:center; padding:30px 0; color:var(--muted); font-size:12px;">처방된 약물이 없습니다.</div>
+      <div id="drugList" class="rx-list">
+        <div class="rx-empty">처방된 약물이 없습니다.</div>
       </div>
 
-      <div style="margin-top:10px; border-top:1px solid var(--hairline); padding-top:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <div style="font-size:11px; font-weight:600; color:var(--muted);">출력 텍스트 (EMR/Slack용)</div>
-          <label style="font-size:11px; font-weight:600; color:#1D9E75; display:flex; align-items:center; gap:4px; cursor:pointer;">
-            <input type="checkbox" id="chkGeneric" onchange="render()" style="margin:0;">
+      <div class="out-wrap">
+        <div class="out-head">
+          <div class="out-title">출력 텍스트 (EMR/Slack용)</div>
+          <label class="out-chk">
+            <input type="checkbox" id="chkGeneric" onchange="render()">
             동일약 처방 가능
           </label>
         </div>
-        <textarea id="outputText" class="mi" style="height:120px; font-family:var(--mono);" readonly></textarea>
+        <textarea id="outputText" class="mi" readonly></textarea>
       </div>
     </div>
   </div>
@@ -492,7 +556,7 @@ function parseAndImport() {
   });
 
   if (errors.length > 0) {
-    previewHtml += `<div style="font-size:10px; color: var(--muted); margin-top:6px;">⚠ ${errors.length}개 줄은 형식 불일치로 건너뜀</div>`;
+    previewHtml += `<div style="font-size:12px; color: var(--muted); margin-top:6px;">⚠ ${errors.length}개 줄은 형식 불일치로 건너뜀</div>`;
   }
 
   drugListEl.innerHTML = previewHtml;
@@ -566,7 +630,7 @@ drugSearchInput.addEventListener('input', function() {
           
           const common = getCommonDose(drug.name);
           const commonTag = common
-            ? ` <span style="font-size:11px; color:var(--muted);">· 보통 ${common.dose} ${doseUnitOf(drug.name)}</span>`
+            ? `<span class="ac-common">보통 ${common.dose} ${doseUnitOf(drug.name)}</span>`
             : '';
           div.innerHTML = `<strong>${escapeHtml(drug.name)}</strong> (${potencyDisplay})${commonTag}`;
           div.addEventListener('click', function() {
@@ -847,7 +911,7 @@ function render() {
   document.getElementById('rxCount').textContent = prescribedDrugs.length + '개 약물';
 
   if (prescribedDrugs.length === 0) {
-    listDiv.innerHTML = '<div style="text-align:center; padding:30px 0; color:var(--muted); font-size:12px;">처방된 약물이 없습니다.</div>';
+    listDiv.innerHTML = '<div class="rx-empty">처방된 약물이 없습니다.</div>';
     outputDiv.value = "";
     badge.classList.remove('show');
     return;
@@ -900,7 +964,7 @@ function render() {
       <div class="rx-item${warnText ? ' is-' + flagCls : ''}">
         <div class="rx-item-top">
           <div>
-            <div class="rx-name">${escapeHtml(drug.name)}${drug.grade ? ` <span style="font-size:10px; font-weight:500; padding:1px 5px; border-radius:3px; background:${drug.grade === '정품' ? '#E8F5E9' : '#FFF3E0'}; color:${drug.grade === '정품' ? '#2E7D32' : '#E65100'}; border:1px solid ${drug.grade === '정품' ? '#A5D6A7' : '#FFCC80'};">${drug.grade}</span>` : ''}</div>
+            <div class="rx-name">${escapeHtml(drug.name)}${drug.grade ? `<span class="grade-tag g-${drug.grade}">${drug.grade}</span>` : ''}</div>
             <div class="rx-detail">
               <input type="number" class="dose-edit" value="${drug.dosage}" step="any" min="0"
                 aria-label="${escapeHtml(drug.name)} 용량"
@@ -908,11 +972,11 @@ function render() {
                 onkeydown="if(event.key==='Enter'){this.blur();}">
               <span>${listDetailText}</span>${flagHtml}
             </div>
-            ${warnText ? `<div class="rx-detail" style="color:${st === 'severe' ? '#B71C1C' : '#7A4F00'};">⚠ ${escapeHtml(warnText)}</div>` : ''}
+            ${warnText ? `<div class="rx-detail ${st === 'severe' ? 'danger-text' : 'warn-text'}">⚠ ${escapeHtml(warnText)}</div>` : ''}
           </div>
-          <div style="display:flex; align-items:center; gap:12px;">
-            <span style="font-size:16px; font-weight:700; color:var(--primary);">${finalQty}<small style="font-size:11px; margin-left:2px;">T</small></span>
-            <button onclick="removeDrug(${index})" class="del-btn">✕</button>
+          <div class="rx-side">
+            <span class="rx-qty">${finalQty}<small>T</small></span>
+            <button onclick="removeDrug(${index})" class="del-btn" aria-label="${escapeHtml(drug.name)} 삭제">✕</button>
           </div>
         </div>
         <div class="rx-calc">
@@ -1023,13 +1087,13 @@ async function sendToSlack() {
 
     if (slackOk && sheetsOk) {
       botStat.textContent = '✓ Slack · Sheets 전송 완료';
-      botStat.style.color = '#2ecc71';
+      botStat.style.color = 'var(--ok-ink)';
     } else if (slackOk) {
       botStat.textContent = '✓ Slack 성공 / Sheets 실패 ⚠';
-      botStat.style.color = '#f39c12';
+      botStat.style.color = 'var(--warn-ink)';
     } else if (sheetsOk) {
       botStat.textContent = 'Slack 실패 / ✓ Sheets 성공 ⚠';
-      botStat.style.color = '#f39c12';
+      botStat.style.color = 'var(--warn-ink)';
     } else {
       throw new Error('모든 채널 전송 실패');
     }
@@ -1041,7 +1105,7 @@ async function sendToSlack() {
 
   } catch (e) {
     botStat.textContent = '전송 오류: ' + e.message;
-    botStat.style.color = '#e74c3c';
+    botStat.style.color = 'var(--alert)';
   } finally {
     btn.classList.remove('btn-sending');
     btn.disabled = false;
