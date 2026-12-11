@@ -152,7 +152,7 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
   <!-- 3. KCl -->
   <section id="p-kcl" class="pane">
     <div class="card" aria-live="polite">
-      <div class="k">수액에 넣을 KCl (2 mEq/mL)</div>
+      <div class="k">수액 500 mL에 넣을 KCl (2 mEq/mL)</div>
       <div class="big"><b id="kBig" class="off">0</b><span>mL</span></div>
       <div class="sub" id="kSub"></div>
       <div id="kMsg"></div>
@@ -164,14 +164,12 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
       </div>
       <table class="kt" id="kTable"><thead><tr><th>혈청 K (mEq/L)</th><th>1 L당 KCl</th><th>최대 속도</th></tr></thead><tbody></tbody></table>
       <div class="row"><label class="lb" for="kFluid">수액 종류</label><select class="sel fluidSel" id="kFluid"></select></div>
-      <div class="row"><label class="lb" for="kBag">수액량</label><div class="fld"><input id="kBag" inputmode="decimal" placeholder="1000"><span class="u">mL</span></div>
-        <div class="chips" data-for="kBag"><button type="button">100</button><button type="button">250</button><button type="button">500</button><button type="button">1000</button></div></div>
       <div class="row two">
         <div><label class="lb" for="kBw">체중</label><div class="fld"><input id="kBw" inputmode="decimal" placeholder="0"><span class="u">kg</span></div></div>
         <div><label class="lb" for="kRate">수액 속도</label><div class="fld"><input id="kRate" inputmode="decimal" placeholder="0"><span class="u">mL/hr</span></div></div>
       </div>
     </div>
-    <p class="ref"><b>계산식</b> 넣을 KCl(mEq) = 1 L당 추가량 × 수액량 ÷ 1000, mL = mEq ÷ 2. 수액 자체 K = 라벨 KCl g/L × 1000 ÷ 74.55 (하트만 이노엔 KCl 0.4 g/L = 5.4, 플라스마솔루션A 0.37 g/L = 5.0 mEq/L). 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 앰플 부피). K 주입 속도 = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
+    <p class="ref"><b>계산식</b> 수액은 500 mL 고정. 넣을 KCl(mEq) = 1 L당 추가량 × 0.5, mL = mEq ÷ 2. 수액 자체 K = 라벨 KCl g/L × 1000 ÷ 74.55 (하트만 이노엔 KCl 0.4 g/L = 5.4, 플라스마솔루션A 0.37 g/L = 5.0 mEq/L). 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 앰플 부피). K 주입 속도 = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
     <b>근거</b> DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice — 혈청 K별 KCl 보충 표(표 값은 “1 L에 추가할 양”). 같은 표: Vet Clin Small Anim 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2. 수액 성분: 식약처 허가 정보(health.kr).</p>
   </section>
 
@@ -255,10 +253,10 @@ const warn=(id,t)=>{$(id).innerHTML=t?`<div class="warn">${t}</div>`:""};
 const segSet=(id,v)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===String(v)));
 const segVal=id=>{const b=document.querySelector(`#${id} button[aria-pressed=true]`);return b?b.dataset.v:null};
 const big=(id,v)=>{const b=$(id);if(v==null){b.textContent="0";b.classList.add("off")}else{b.textContent=fmt(v);b.classList.remove("off")}};
-const HTS=11.7, P_BAG=100; /* 인 보충 수액은 100 mL 고정 */
+const HTS=11.7, P_BAG=100, K_BAG=500; /* KCl 수액 500 mL 고정 */ /* 인 보충 수액은 100 mL 고정 */
 
 /* ---------- 저장 ---------- */
-const INPUTS=["mT","mV","mBw","mMk","cBw","cDose","cConc","cVol","cRate","kSerum","kAdd","kBag","kBw","kRate","pBw","pDose","pRate","fBw","fDh","fHr","fLoss","bBw","bBd","bPct"];
+const INPUTS=["mT","mV","mBw","mMk","cBw","cDose","cConc","cVol","cRate","kSerum","kAdd","kBw","kRate","pBw","pDose","pRate","fBw","fDh","fHr","fLoss","bBw","bBd","bPct"];
 const SELS=["cDrug","cUnit","kFluid","pFluid"];
 const SEGS={mixB:"0.9",criMode:"direct",fSp:"dog"};
 let S={p:"mix",kAuto:true};
@@ -325,11 +323,13 @@ function calcKcl(){
   document.querySelectorAll("#kTable tbody tr").forEach(tr=>tr.classList.toggle("on",!!row&&DC.K_TABLE[tr.dataset.i]===row));
   if(S.kAuto&&row)$("kAdd").value=row.add;
   const bw=num("kBw"),rate=num("kRate"),f=fl("kFluid");
-  const r=DC.kcl({addPerL:num("kAdd"),bagMl:num("kBag"),baseK:f.k,kConc:DC.KCL_AMP,bw,rate});
+  const r=DC.kcl({addPerL:num("kAdd"),bagMl:K_BAG,baseK:f.k,kConc:DC.KCL_AMP,bw,rate});
   let m=num("kSerum")>5?"혈청 K가 5.0을 넘으면 표에 따른 보충 대상이 아닙니다.":"";
   if(r.err){big("kBig",null);$("kSub").textContent="혈청 K(또는 추가량)와 수액량을 입력하세요";warn("kMsg",m);return}
   big("kBig",r.ml);
-  let s=`KCl <strong>${fmt(r.mEq)} mEq</strong>를 ${f.name.split(" (")[0]} ${fmt(num("kBag"))} mL에`+(f.k?` (수액 자체 K ${fmt(f.k)} mEq/L)`:"")+`<br>최종 K <strong>${fmt(r.finalK)} mEq/L</strong>`;
+  const baseMeq=f.k*K_BAG/1000;
+  let s=`KCl <strong>${fmt(r.mEq)} mEq</strong>를 ${f.name.split(" (")[0]} ${K_BAG} mL에`+
+    `<br>최종 K <strong>${fmt(r.finalK)} mEq/L</strong>`+(f.k?` = (수액 자체 ${fmt(baseMeq)} + 추가 ${fmt(r.mEq)} mEq) ÷ ${fmt(K_BAG+r.ml)} mL`:"");
   if(r.maxMlHr)s+=`<br>0.5 mEq/kg/hr 상한 속도 <strong>${fmt(r.maxMlHr)} mL/hr</strong>`;
   if(row&&bw>0)s+=`<br>표 최대 속도 ${row.maxRate} mL/kg/hr × ${fmt(bw)} kg = ${fmt(row.maxRate*bw)} mL/hr`;
   $("kSub").innerHTML=s;
@@ -394,7 +394,7 @@ INPUTS.forEach(k=>$(k).addEventListener("input",run));
 /* 처음 값 */
 Object.entries(SEGS).forEach(([k,v])=>segSet(k,v));
 pickDrug();
-$("mT").value="7.2";$("kBag").value="1000";$("bPct").value="8.4";$("fHr").value="24";
+$("mT").value="7.2";$("bPct").value="8.4";$("fHr").value="24";
 try{const o=JSON.parse(localStorage.getItem("dc2")||"null");if(o){Object.assign(S,o.S);
   INPUTS.forEach(k=>{if(o.v&&o.v[k]!=null)$(k).value=o.v[k]});
   SELS.forEach(k=>{if(o.s&&o.s[k]&&[...$(k).options].some(x=>x.value===o.s[k]))$(k).value=o.s[k]});
