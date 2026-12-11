@@ -280,7 +280,7 @@ function calcMix(){
   const r=DC.mix({ca:HTS,cb,ct:t,vol:v,mode:"total"});
   if(r.err){none();$("mixSub").textContent="";warn("mixMsg",r.err);return}
   warn("mixMsg","");big("mixA",r.va);big("mixBv",r.vb);
-  $("mixSub").innerHTML=`<div class="tot">= 총 <strong>${fmt(r.total)} mL</strong> · <strong>${fmt(r.check)}%</strong> NaCl</div>Na ${fmt(DC.naclNaMeqPerMl(t))} mEq/mL · 이론 삼투농도 약 ${Math.round(DC.naclOsm(t)).toLocaleString("ko-KR")} mOsm/L`;
+  $("mixSub").innerHTML=`<div class="tot">= 총 <strong>${fmt(r.total)} mL</strong> · <strong>${fmt(r.check)}%</strong> NaCl</div>`;
 }
 
 /* ---------- 2. CRI ---------- */
