@@ -2,7 +2,10 @@
 // 약물 계산기(modules/drug_calculator.html)의 계산식. 화면 코드와 분리해 두어 테스트(docs/drug_calc_test.js)로 검증한다.
 // 근거는 docs/drug_calc_refs.md 참고.
 
+// ⚠ 이 파일을 고치면 VERSION과 modules/drug_calculator.html의 <script src="...?v="> 와 DC_NEED 를 같이 올린다
+//   (휴대폰에 예전 파일이 캐시로 남아 새 화면과 섞이는 것을 막음)
 const DC = (() => {
+  const VERSION = "2026-12-11f";
   const NACL_MW = 58.44;    // g/mol
   const NAHCO3_MW = 84.007; // g/mol
   const KCL_MW = 74.55;     // g/mol
@@ -138,7 +141,7 @@ const DC = (() => {
       finalK: (kMeq + b * bagMl / 1000) / (vol / 1000) };
   }
 
-  return { mix, FLUIDS, fluidK, KCL_AMP, PHOSTEN, KCL_MW, phos, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
+  return { VERSION, mix, FLUIDS, fluidK, KCL_AMP, PHOSTEN, KCL_MW, phos, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
 })();
 
 if (typeof module !== "undefined") module.exports = DC;

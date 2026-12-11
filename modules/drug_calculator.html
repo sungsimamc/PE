@@ -237,9 +237,15 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
   </section>
 </main>
 
-<script src="../js/drug_calc.js"></script>
+<script src="../js/drug_calc.js?v=2026-12-11f"></script>
 <script>
 {
+/* 계산 파일 버전 확인: 캐시로 예전 파일이 섞이면 한 번 새로 불러옴 */
+const DC_NEED="2026-12-11f";
+if(typeof DC==="undefined"||DC.VERSION!==DC_NEED){
+  if(!sessionStorage.getItem("dcReload")){sessionStorage.setItem("dcReload","1");location.reload();}
+  else document.body.insertAdjacentHTML("afterbegin",'<div style="background:#fff0f0;color:#d70015;padding:10px 16px;font-size:14px">계산기 파일이 예전 버전입니다. 브라우저를 완전히 닫았다가 다시 여세요.</div>');
+}else sessionStorage.removeItem("dcReload");
 const $=id=>document.getElementById(id);
 const num=id=>{const v=String($(id).value).trim().replace(",",".");if(v==="")return NaN;const x=Number(v);return isFinite(x)?x:NaN};
 /* 숫자 표시: 10 이상 소수 1자리, 1 이상 2자리, 1 미만 유효숫자 3자리 */
@@ -384,7 +390,9 @@ function calcBicarb(){
 
 /* ---------- 공통 ---------- */
 function show(p){if(!$("p-"+p))p="mix";S.p=p;document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===p));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("hide",x.id!=="p-"+p))}
-function run(){calcMix();calcCri();calcKcl();calcPhos();calcFluid();calcBicarb();save()}
+/* 한 탭에서 오류가 나도 다른 탭 계산은 계속 */
+function safe(f,msgId){try{f()}catch(e){console.error(e);if(msgId)$(msgId).innerHTML=`<div class="warn">계산 오류 — 페이지를 새로고침하세요. (${String(e.message||e)})</div>`}}
+function run(){safe(calcMix,"mixMsg");safe(calcCri,"criMsg");safe(calcKcl,"kMsg");safe(calcPhos,"pMsg");safe(calcFluid);safe(calcBicarb,"bMsg");save()}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){show(b.dataset.p);save()}});
 Object.keys(SEGS).forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(b){segSet(id,b.dataset.v);run()}}));
 document.querySelectorAll(".chips[data-for]").forEach(c=>c.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$(c.dataset.for).value=b.dataset.v??b.textContent;run()}));
