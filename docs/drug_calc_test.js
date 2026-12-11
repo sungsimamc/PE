@@ -107,12 +107,17 @@ eq("11.7+NS→3 50mL", DC.mix({ ca: 11.7, cb: 0.9, ct: 3, vol: 50, mode: "total"
 
 // ── 수액 자체 K (KCl g/L ÷ 74.55) ──
 eq("NS K", DC.fluidK("ns"), 0, 1e-9);
-eq("하트만 대한 0.3 g/L", DC.fluidK("hart3"), 4.024, 0.001);
-eq("하트만 이노엔 0.4 g/L", DC.fluidK("hart4"), 5.366, 0.001);
+eq("하트만 이노엔 0.4 g/L", DC.fluidK("hart"), 5.366, 0.001);
+// 포스텐: 136.1 mg/mL ÷ 136.09 = 1.0001 mmol/mL
+eq("포스텐 P mmol/mL", DC.PHOSTEN.p, 1, 0.001); eq("포스텐 K mEq/mL", DC.PHOSTEN.k, 1, 0.001);
 eq("플라스마솔루션A 0.37 g/L", DC.fluidK("psa"), 4.963, 0.001);
-// 하트만(대한) 1 L에 20 mEq/L 추가: 20 mEq = 10 mL, 최종 K = (20+4.024)/1.01 = 23.786
-r = DC.kcl({ addPerL: 20, bagMl: 1000, baseK: DC.fluidK("hart3"), kConc: DC.KCL_AMP });
-eq("하트만 KCl mL", r.ml, 10); eq("하트만 최종 K", r.finalK, 23.786);
+// 하트만(이노엔) 1 L에 20 mEq/L 추가: 20 mEq = 10 mL, 최종 K = (20+5.366)/1.01 = 25.115
+r = DC.kcl({ addPerL: 20, bagMl: 1000, baseK: DC.fluidK("hart"), kConc: DC.KCL_AMP });
+eq("하트만 KCl mL", r.ml, 10); eq("하트만 최종 K", r.finalK, 25.115);
+// 포스텐: 10 kg 0.03 mmol/kg/hr, NS 500 mL 25 mL/hr → 6 mmol = 6 mL, K 6 mEq, 최종 K 6/0.506 = 11.858
+r = DC.phos({ bw: 10, dose: 0.03, pConc: DC.PHOSTEN.p, kConc: DC.PHOSTEN.k, bagMl: 500, rate: 25, baseK: 0 });
+eq("포스텐 mL", r.ml, 6, 0.001); eq("포스텐 K mEq", r.kMeq, 6, 1e-9); eq("포스텐 최종 K", r.finalK, 11.858, 0.002);
+eq("포스텐 K mEq/kg/hr", r.kPerKgHr, 0.03, 1e-9);
 
 // ── 인 보충 ──
 // 10 kg, 0.03 mmol/kg/hr = 0.3 mmol/hr; NS 500 mL를 25 mL/hr(20시간) → 6 mmol = 2 mL(3 mmol/mL), K 8.8 mEq

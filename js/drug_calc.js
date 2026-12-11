@@ -10,13 +10,15 @@ const DC = (() => {
   // 수액 종류 → K mEq/L = 라벨의 KCl g/L × 1000 ÷ 74.55 (식약처 허가 성분, health.kr)
   const FLUIDS = [
     { id: "ns", name: "생리식염수 0.9%", kclGL: 0, ca: false },
-    { id: "hart3", name: "하트만 (대한약품, KCl 0.3 g/L)", kclGL: 0.3, ca: true },
-    { id: "hart4", name: "하트만 (이노엔, KCl 0.4 g/L)", kclGL: 0.4, ca: true },
+    { id: "hart", name: "하트만 (이노엔, KCl 0.4 g/L)", kclGL: 0.4, ca: true },
     { id: "psa", name: "플라스마솔루션A (KCl 0.37 g/L)", kclGL: 0.37, ca: false },
     { id: "dw5", name: "5% 포도당", kclGL: 0, ca: false },
   ].map(f => ({ ...f, k: f.kclGL * 1000 / KCL_MW }));
   const fluidK = id => { const f = FLUIDS.find(x => x.id === id); return f ? f.k : NaN; };
   const KCL_AMP = 2; // mEq/mL (병원 KCl 앰플 고정)
+  // 포스텐주(JW중외제약): 1 mL 중 KH2PO4 136.1 mg ÷ 136.09 g/mol = 인 1 mmol · K 1 mEq
+  const KH2PO4_MW = 136.09;
+  const PHOSTEN = { mgPerMl: 136.1, p: 136.1 / KH2PO4_MW, k: 136.1 / KH2PO4_MW };
 
   // 1) 두 용액 혼합(희석) — 질량 보존: Ca·Va + Cb·Vb = Ct·(Va+Vb)  (alligation)
   //    mode "total": 완성 총량 V 기준 → Va = V·(Ct−Cb)/(Ca−Cb), Vb = V − Va
@@ -133,7 +135,7 @@ const DC = (() => {
       finalK: (kMeq + b * bagMl / 1000) / (vol / 1000) };
   }
 
-  return { mix, FLUIDS, fluidK, KCL_AMP, KCL_MW, phos, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
+  return { mix, FLUIDS, fluidK, KCL_AMP, PHOSTEN, KCL_MW, phos, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
 })();
 
 if (typeof module !== "undefined") module.exports = DC;
