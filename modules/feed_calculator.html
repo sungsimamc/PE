@@ -2,94 +2,83 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>사료 급여량 계산기 — 성심동물의료센터 EMR</title>
 <link rel="apple-touch-icon" href="../로고_사진.png">
 <link rel="manifest" href="../manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="성심EMR">
+<meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="../css/common.css">
 <style>
-  .calc-card {
-    background: var(--canvas);
-    border: 1px solid var(--hairline);
-    border-radius: var(--r);
-    padding: 16px;
-    margin-bottom: 14px;
-  }
-  .calc-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .calc-field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .calc-field label {
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .calc-field input,
-  .calc-field select {
-    background: var(--canvas);
-    border: 1px solid var(--hairline);
-    color: var(--ink);
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 500;
-    padding: 8px 10px;
-    border-radius: var(--ri);
-    outline: none;
-  }
-  .calc-field input:focus,
-  .calc-field select:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(30,140,170,.12);
-  }
-  .result-box {
-    background: var(--primary-soft);
-    border: 1px solid var(--primary-mid);
-    border-radius: var(--r);
-    padding: 18px;
-    margin-top: 14px;
-  }
-  .result-main {
-    font-size: 30px;
-    font-weight: 700;
-    color: var(--primary);
-    font-family: var(--mono);
-    line-height: 1.2;
-  }
-  .result-sub {
-    margin-top: 8px;
-    font-size: 13px;
-    color: var(--body-c);
-    line-height: 1.7;
-  }
-  .warn {
-    background: var(--alert-light);
-    border: 1px solid var(--alert-mid);
-    color: var(--alert);
-    border-radius: var(--ri);
-    padding: 10px;
-    font-size: 12px;
-    line-height: 1.6;
-    margin-top: 12px;
-    display: none;
-  }
-  .small-note {
-    color: var(--muted);
-    font-size: 11px;
-    line-height: 1.6;
-    margin-top: 10px;
-  }
-  @media(max-width:580px) {
-    .calc-grid { grid-template-columns: 1fr; }
-    .result-main { font-size: 25px; }
-  }
-</style>
-</head>
+/* VOICE: quiet, Apple-like utility; nothing competes with the number
+   IDEA: an iOS grouped settings screen with a calculator readout on top
+   PICTURE: the per-meal gram figure, large, in its own white card
+   COLOUR and TYPE: site grey #f7f7f7, white cards, ink #222, one logo teal #1E8CAA; Noto Sans KR (common.css)
+   LAYOUT: one 480px column — result card, input card (2-up fields, food, segmented frequency) */
+/* 색상: PE 공용 톤(common.css 청록 #1E8CAA) */
+:root{--bg:#f7f7f7;--card:#fff;--ink:#222;--mute:#6a6a6a;--field:#f7f7f7;--bd:#d0d0d0;--hair:#e6e6e6;--blue:#1e8caa;--ring:rgba(30,140,170,.18)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.47 var(--sans);letter-spacing:-.022em;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:clip}
+main{max-width:480px;margin:0 auto;padding:16px 16px max(32px,env(safe-area-inset-bottom))}
+.app-header{padding:0 16px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:12px 4px 14px}
+.card{background:var(--card);border-radius:18px;padding:20px}
+.card+.card{margin-top:12px}
+.out .k{font-size:15px;color:var(--mute)}
+.big{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+.big b{font-size:clamp(64px,20vw,88px);font-weight:600;line-height:1.05;letter-spacing:-.04em;color:var(--ink)}
+.big b.off{color:var(--bd)}
+.big span{font-size:24px;font-weight:500;color:var(--mute)}
+.sub{font-size:15px;color:var(--mute);margin-top:6px;min-height:1.5em;line-height:1.45}
+.sub strong{color:var(--ink);font-weight:600}
+.lb{display:block;font-size:13px;font-weight:500;color:var(--mute);margin:0 0 6px 4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.fld{position:relative;display:flex;align-items:center;background:var(--field);border:1px solid var(--bd);border-radius:12px;min-height:56px;padding:0 14px;transition:border-color .15s,box-shadow .15s}
+.fld:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px var(--ring);background:var(--card)}
+.fld input{flex:1;width:100%;border:0;background:none;outline:none;font:inherit;font-size:24px;font-weight:600;letter-spacing:-.02em;color:var(--ink);padding:10px 0}
+.fld input::placeholder{color:var(--mute);opacity:.55;font-weight:500}
+.fld .u{font-size:16px;color:var(--mute);margin-left:6px;flex:none}
+.row{margin-top:18px}
+.pick{width:100%;cursor:pointer;justify-content:space-between;gap:10px;font:inherit;color:var(--ink);text-align:left}
+.pick .t{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick .t.ph{color:var(--mute);font-weight:400}
+.pick svg{flex:none;color:var(--mute)}
+.pick:focus-visible{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px var(--ring)}
+.seg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:var(--field);border:1px solid var(--bd);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;font:inherit;color:var(--ink);border-radius:9px;min-height:50px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:0;transition:background .15s}
+.seg button b{font-size:18px;font-weight:600}
+.seg button small{font-size:11px;color:var(--mute);letter-spacing:0}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.seg button[aria-pressed=true] small{color:rgba(255,255,255,.8)}
+.seg button:active{transform:scale(.95)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* food sheet */
+.sheet{position:fixed;inset:0;z-index:10;display:none}
+.sheet.on{display:block}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.panel{position:absolute;left:0;right:0;bottom:0;top:max(44px,7vh);max-width:560px;margin:0 auto;background:var(--card);border-radius:18px 18px 0 0;display:flex;flex-direction:column;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--bd);margin:8px auto 0}
+.ph{padding:10px 16px 8px;display:flex;gap:8px;align-items:center}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid var(--bd);border-radius:9999px;padding:0 14px;min-height:44px;color:var(--mute)}
+.search:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px var(--ring)}
+.search input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);outline:none;min-height:42px}
+.close{border:0;background:none;font:inherit;font-size:17px;color:var(--blue);min-height:44px;padding:0 4px;cursor:pointer}
+.tabs{display:flex;gap:8px;padding:4px 16px 12px;border-bottom:1px solid var(--hair);overflow-x:auto}
+.tabs button{flex:none;border:1px solid var(--bd);background:var(--card);font:inherit;font-size:14px;color:var(--ink);border-radius:9999px;padding:0 16px;min-height:34px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.items{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 0 env(safe-area-inset-bottom)}
+.gh{font-size:13px;font-weight:600;color:var(--mute);padding:16px 20px 6px}
+.it{display:flex;width:100%;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--hair);background:none;font:inherit;color:var(--ink);text-align:left;padding:0 20px;min-height:54px;cursor:pointer}
+.it:active{background:var(--field)}
+.it .n{flex:1;font-size:17px}
+.it .tag{font-size:12px;color:var(--mute);background:var(--field);border-radius:6px;padding:1px 7px;flex:none}
+.it .kc{font-size:15px;color:var(--mute);white-space:nowrap;flex:none}
+.it[aria-selected=true] .n{color:var(--blue);font-weight:600}
+.none{padding:32px 16px;color:var(--mute);text-align:center}
+</style></head>
 <body>
 <header class="app-header">
   <a href="../index.html" class="hdr-left">
@@ -97,215 +86,155 @@
     <span class="hdr-div"></span>
     <span class="hdr-title">사료 급여량 계산기</span>
   </a>
-  <div class="hdr-right">
-    <span class="prog-text" id="statusText">입력 대기</span>
-  </div>
 </header>
+<main>
+  <section class="card out" aria-live="polite">
+    <div class="k" id="cap">1회 급여량</div>
+    <div class="big"><b id="perMeal" class="off">0</b><span id="u">g</span></div>
+    <div class="sub" id="sub">체중과 사료를 입력하세요</div>
+  </section>
 
-<main class="page">
-  <section class="calc-card">
-    <div class="sc-hdr" style="padding:0 0 12px 0; border-bottom:1px solid var(--hairline); margin-bottom:12px;">
-      <div class="sc-bar"></div>
-      <div>
-        <div class="sc-tt">Feeding Calculator</div>
-        <div class="sc-sub">체중 · 사료 kcal/g · 하루 급여 횟수 기반 1회 급여량 계산</div>
-      </div>
+  <section class="card">
+    <div class="two">
+      <div><label class="lb" for="bw">체중</label><div class="fld"><input id="bw" type="text" inputmode="decimal" placeholder="0" autocomplete="off"><span class="u">kg</span></div></div>
+      <div><label class="lb" for="fac">RER 배수</label><div class="fld"><input id="fac" type="text" inputmode="decimal" placeholder="1" autocomplete="off"><span class="u">×</span></div></div>
     </div>
-
-    <div class="calc-grid">
-      <div class="calc-field">
-        <label for="bodyWeight">체중 kg</label>
-        <input id="bodyWeight" type="number" inputmode="decimal" min="0" step="0.01" placeholder="예: 4.2">
-      </div>
-
-      <div class="calc-field">
-        <label for="factor">급여 계수</label>
-        <select id="factor">
-          <option value="1" selected>RER × 1.0</option>
-          <option value="1.2">RER × 1.2</option>
-          <option value="1.4">RER × 1.4</option>
-          <option value="1.6">RER × 1.6</option>
-          <option value="1.8">RER × 1.8</option>
-          <option value="2">RER × 2.0</option>
-          <option value="2.5">RER × 2.5</option>
-          <option value="3">RER × 3.0</option>
-        </select>
-      </div>
-
-      <div class="calc-field">
-        <label for="feedSearch">사료 검색</label>
-        <input id="feedSearch" type="text" placeholder="예: i/d, renal, recovery">
-      </div>
-
-      <div class="calc-field">
-        <label for="feedSelect">사료 종류</label>
-        <select id="feedSelect"></select>
-      </div>
-
-      <div class="calc-field">
-        <label for="frequency">하루 급여 횟수</label>
-        <select id="frequency">
-          <option value="1">SID / 하루 1회</option>
-          <option value="2">BID / 하루 2회</option>
-          <option value="3" selected>TID / 하루 3회</option>
-          <option value="4">QID / 하루 4회</option>
-          <option value="5">하루 5회</option>
-          <option value="6">하루 6회</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="result-box">
-      <div class="result-main" id="mainResult">— g / 회</div>
-      <div class="result-sub" id="subResult">체중, 사료, 급여 횟수를 입력하면 계산됩니다.</div>
-    </div>
-
-    <div class="warn" id="warnBox"></div>
-
-    <div class="small-note">
-      RER 선형식은 <b>(30 × 체중 kg) + 70</b>을 사용합니다. 이 방식은 일반적으로 2–45 kg 범위에서 간편 추정식으로 사용하며, 실제 급여량은 BCS, MCS, 체중 변화, 질병 상태, 활동량에 따라 조정해야 합니다. 1회 급여량은 <b>0.1 g 단위</b>로 반올림합니다.
-    </div>
-
-    <div class="btn-row" style="justify-content:flex-end; margin-top:14px;">
-      <button class="btn btn-ghost" id="resetBtn">초기화</button>
-    </div>
+    <div class="row"><span class="lb" id="foodL">사료</span><button type="button" class="fld pick" id="pick" aria-labelledby="foodL foodT"><span class="t ph" id="foodT">선택하세요</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="row"><span class="lb">하루 급여 횟수</span><div class="seg" id="seg" role="group" aria-label="하루 급여 횟수"></div></div>
   </section>
 </main>
 
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="사료 선택">
+  <div class="scrim" id="scrim"></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <div class="ph"><label class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="검색 (예: 인테, 저지방, 신장 캔)" autocomplete="off" aria-label="사료 검색"></label><button type="button" class="close" id="close">닫기</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="items" id="items"></div>
+  </div>
+</div>
 <script src="../js/feed_data.js"></script>
 <script>
-const ROUND_UNIT = 0.1;
-
-const els = {
-  bodyWeight: document.getElementById('bodyWeight'),
-  factor: document.getElementById('factor'),
-  feedSearch: document.getElementById('feedSearch'),
-  feedSelect: document.getElementById('feedSelect'),
-  frequency: document.getElementById('frequency'),
-  mainResult: document.getElementById('mainResult'),
-  subResult: document.getElementById('subResult'),
-  warnBox: document.getElementById('warnBox'),
-  statusText: document.getElementById('statusText'),
-  resetBtn: document.getElementById('resetBtn')
-};
-
-function roundTo(value, unit) {
-  if (!unit || unit <= 0) return value;
-  return Math.round(value / unit) * unit;
-}
-
-function formatNumber(value, digits = 1) {
-  if (!Number.isFinite(value)) return '—';
-  const fixed = value.toFixed(digits);
-  return fixed.replace(/\.0$/, '');
-}
-
-function getRER(weightKg) {
-  return (30 * weightKg) + 70;
-}
-
-function getFilteredFeeds() {
-  const q = els.feedSearch.value.trim().toLowerCase();
-  if (!q) return FEED_LIST;
-  return FEED_LIST.filter(feed => feed.name.toLowerCase().includes(q));
-}
-
-function renderFeedOptions() {
-  const selected = els.feedSelect.value;
-  const list = getFilteredFeeds();
-  els.feedSelect.innerHTML = '';
-
-  if (list.length === 0) {
-    const opt = document.createElement('option');
-    opt.value = '';
-    opt.textContent = '검색 결과 없음';
-    els.feedSelect.appendChild(opt);
-    calculate();
-    return;
-  }
-
-  list.forEach(feed => {
-    const opt = document.createElement('option');
-    opt.value = feed.name;
-    opt.textContent = `${feed.name} (${feed.kcalPerGram} kcal/g)`;
-    els.feedSelect.appendChild(opt);
-  });
-
-  if ([...els.feedSelect.options].some(option => option.value === selected)) {
-    els.feedSelect.value = selected;
-  }
-
-  calculate();
-}
-
-function getSelectedFeed() {
-  return FEED_LIST.find(feed => feed.name === els.feedSelect.value);
-}
-
-function calculate() {
-  const weight = Number(els.bodyWeight.value);
-  const factor = Number(els.factor.value);
-  const feed = getSelectedFeed();
-  const frequency = Number(els.frequency.value);
-
-  els.warnBox.style.display = 'none';
-  els.warnBox.textContent = '';
-
-  if (!weight || weight <= 0) {
-    els.mainResult.textContent = '— g / 회';
-    els.subResult.textContent = '체중을 입력하세요.';
-    els.statusText.textContent = '입력 대기';
-    return;
-  }
-
-  if (!feed || !frequency || frequency <= 0) {
-    els.mainResult.textContent = '— g / 회';
-    els.subResult.textContent = '사료와 급여 횟수를 확인하세요.';
-    els.statusText.textContent = '입력 대기';
-    return;
-  }
-
-  const rer = getRER(weight);
-  const dailyKcal = rer * factor;
-  const dailyGram = dailyKcal / feed.kcalPerGram;
-  const perMealRaw = dailyGram / frequency;
-  const perMealRounded = roundTo(perMealRaw, ROUND_UNIT);
-  const dailyGramRounded = perMealRounded * frequency;
-  const dailyKcalRounded = dailyGramRounded * feed.kcalPerGram;
-
-  els.mainResult.textContent = `${formatNumber(perMealRounded, 1)} g / 회`;
-  els.subResult.innerHTML =
-    `하루 총량 <b>${formatNumber(dailyGramRounded, 1)} g/day</b> · ` +
-    `약 <b>${formatNumber(dailyKcalRounded, 0)} kcal/day</b><br>` +
-    `RER ${formatNumber(rer, 0)} kcal/day × ${factor} · ` +
-    `${feed.name} · ${feed.kcalPerGram} kcal/g · 하루 ${frequency}회`;
-
-  const diff = Math.abs(dailyKcalRounded - dailyKcal);
-  if (diff >= 10) {
-    els.warnBox.style.display = 'block';
-    els.warnBox.textContent = `반올림 때문에 목표 열량과 약 ${formatNumber(diff, 0)} kcal/day 차이가 납니다.`;
-  }
-
-  els.statusText.textContent = '계산 완료';
-}
-
-function resetAll() {
-  els.bodyWeight.value = '';
-  els.factor.value = '1';
-  els.feedSearch.value = '';
-  els.frequency.value = '3';
-  renderFeedOptions();
-  calculate();
-}
-
-[els.bodyWeight, els.factor, els.feedSelect, els.frequency].forEach(el => {
-  el.addEventListener('input', calculate);
+{
+const RAW=FEED_LIST.map(f=>[f.name,f.kcalPerGram]);
+const FREQ=[[1,"sid"],[2,"bid"],[3,"tid"],[4,"qid"],[6,"q4h"],[8,"q3h"],[12,"q2h"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const FOODS=RAW.map(([raw,k],i)=>{
+  const sp=/^\(C\/F\)/i.test(raw)?"공용":/^\(F\)/i.test(raw)?"고양이":/^\(C\)/i.test(raw)?"강아지":"기타";
+  let n=raw.replace(/^\((C\/F|C|F)\)\s*/i,"").replace(/\s+[vx]$/i,"").replace(/([^\s])[vx]$/,(m,a)=>/[가-힣]/.test(a)?a:m).trim();
+  const liq=/l(i)?quid/i.test(raw);
+  return {i,raw,n,k,sp,u:liq?"ml":"g",key:norm(raw+" "+n)};
 });
-
-els.feedSearch.addEventListener('input', renderFeedOptions);
-els.resetBtn.addEventListener('click', resetAll);
-
-renderFeedOptions();
+/* 검색: 제품명(인테, kd …)은 그 제품만, 카테고리(소화기, 신장 …)는 그 묶음 전체 */
+const NAMES=[
+  [/inte|intestinal|인테/i,"인테 인테스티널 인테스티날 intestinal inte"],
+  [/gi\b|gi\/a|gastro/i,"gi 지아이 가스트로 gastro gastrointestinal"],
+  [/i\/d/i,"id 아이디"],
+  [/biome/i,"biome 바이옴"],
+  [/low ?fat|lowfat|inte low/i,"로우팻 로우펫 로팻 lowfat"],
+  [/k\/d/i,"kd 케이디"],
+  [/renal/i,"renal 레날 레널 리날 리널 래날"],
+  [/urinary/i,"urinary 유리너리 유리나리 유리네리"],
+  [/s\/o/i,"so 에스오"],
+  [/c\/d/i,"cd 씨디"],
+  [/hepatic/i,"hepatic 헤파틱 헤페틱"],
+  [/cadiac|cardiac/i,"cardiac 카디악 카디엑"],
+  [/recovery/i,"recovery 리커버리"],
+  [/a\/d/i,"ad 에이디"],
+  [/high energy/i,"highenergy 하이에너지"],
+  [/hypo|하이포/i,"hypo 하이포 하이포알러지 hypoallergenic"],
+  [/z\/d/i,"zd 지디"],
+  [/w\/d/i,"wd 더블유디"],
+  [/r\/d/i,"rd 알디"],
+  [/puppy/i,"puppy 퍼피"],
+  [/kitten|키튼/i,"kitten 키튼"],
+  [/starter|스타터/i,"starter 스타터"],
+  [/mother|mather/i,"mother 마더 베이비 baby"],
+  [/l(i)?quid/i,"liquid 리퀴드 리퀘드 리큐드"],
+  [/츄르/i,"츄르 추르 쮸르 챠오 차오"]
+];
+const CATS=[
+  [/inte|intestinal|gi\b|gi\/a|i\/d|biome|인테|lquid|vom/i,"소화기 소화 장 위장 장염 장질환 설사 구토"],
+  [/low ?fat|inte low|lowfat/i,"저지방 지방 췌장 췌장염 고지혈"],
+  [/renal|k\/d/i,"신장 신부전 콩팥 kidney ckd"],
+  [/urinary|s\/o|c\/d/i,"비뇨 비뇨기 요로 방광 결석 스트루바이트 flutd"],
+  [/hepatic/i,"간 간질환 liver 리버"],
+  [/cadiac|cardiac/i,"심장 heart"],
+  [/recovery|a\/d|high energy|엔케어|벳큐어|e\/a|v\/a/i,"회복 고칼로리 고열량 식욕 강급 식욕부진 영양"],
+  [/w\/d|r\/d/i,"체중 다이어트 비만 감량 혈당 당뇨 weight"],
+  [/hypo|하이포|z\/d/i,"알러지 알레르기 피부 가수분해"],
+  [/puppy|kitten|키튼|starter|스타터|mother|mather/i,"어린 새끼 아기 이유 성장 자견 자묘"],
+  [/l(i)?quid|엔케어|벳큐어/i,"유동식 액상 콧줄 튜브 피딩튜브"],
+  [/캔|파우치|습|pouch|스틱|벳큐어/i,"캔 습식 wet 파우치 pouch can 스틱 무스"],
+  [/건|anf|나샘/i,"건 건사료 dry 키블 kibble"],
+  [/츄르/i,"간식 treat"]
+];
+const SPW=[["고양이","고양이 냥 냥이 묘 cat feline 캣"],["강아지","강아지 개 멍 견 dog canine 독"]];
+function norm(s){return String(s).toLowerCase().replace(/[\s\/\-()&.,]/g,"")}
+const ali=s=>s.split(" ").map(norm).filter(Boolean);
+function near(a,b){/* 글자 하나 다름·빠짐·더함까지 허용 */
+  if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;
+    if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+  return d+(a.length-i)+(b.length-j)<=1}
+const aliasHit=(tok,list)=>list.some(a=>a===tok||(tok.length>=2&&a.startsWith(tok))||(a.length>=2&&tok.startsWith(a))||(tok.length>=3&&near(tok,a.slice(0,tok.length))));
+const NM=NAMES.map(([re,w])=>[re,ali(w)]),CT=CATS.map(([re,w])=>[re,ali(w)]),SP=SPW.map(([s,w])=>[s,ali(w)]);
+function score(f,toks){
+  let s=0;
+  for(const t of toks){
+    const sp=SP.find(([,a])=>aliasHit(t,a));
+    if(sp){if(f.sp===sp[0]||f.sp==="공용"){s+=1;continue}return 0}
+    const nm=NM.filter(([,a])=>aliasHit(t,a));
+    if(nm.length){if(nm.some(([re])=>re.test(f.raw))){s+=3;continue}return 0}
+    const ct=CT.filter(([,a])=>aliasHit(t,a));
+    if(ct.length){if(ct.some(([re])=>re.test(f.raw))||f.key.includes(t)){s+=2;continue}return 0}
+    if(f.key.includes(t)){s+=3;continue}
+    return 0;
+  }
+  return s;
+}
+let st={food:null,n:2,tab:"전체"};
+try{const s=JSON.parse(localStorage.getItem("fc2")||"null");if(s){st=Object.assign(st,s.st);$("bw").value=s.bw||"";$("fac").value=s.fac||""}}catch(e){}
+$("seg").innerHTML=FREQ.map(([n,l])=>`<button type="button" data-n="${n}"><b>${n}</b><small>${l}</small></button>`).join("");
+$("tabs").innerHTML=["전체","고양이","강아지","공용"].map(t=>`<button type="button" data-t="${t}">${t}</button>`).join("");
+const num=v=>{const x=parseFloat(String(v).replace(",","."));return isFinite(x)?x:NaN};
+const fmt=x=>(Math.round(x*10)/10).toLocaleString("ko-KR");
+function calc(){
+  const bw=num($("bw").value),fv=$("fac").value.trim(),fac=fv===""?1:num(fv),f=st.food!=null?FOODS[st.food]:null,n=st.n;
+  document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.n===n));
+  $("foodT").textContent=f?(f.sp==="기타"?f.n:f.n+" · "+f.sp):"선택하세요";$("foodT").classList.toggle("ph",!f);
+  $("u").textContent=f?f.u:"g";
+  const lab=FREQ.find(x=>x[0]===n);$("cap").textContent=`1회 급여량 · 하루 ${n}회${lab?" ("+lab[1]+")":""}`;
+  const ok=bw>0&&fac>0&&f;
+  const R=30*bw+70,K=R*fac;
+  if(ok){const D=K/f.k;$("perMeal").textContent=fmt(D/n);$("perMeal").classList.remove("off");
+    $("sub").innerHTML=`하루 <strong>${fmt(D)} ${f.u}</strong> · ${Math.round(K)} kcal<br>RER ${Math.round(R)} × ${fac} · ${f.k} kcal/${f.u}`}
+  else{$("perMeal").textContent="0";$("perMeal").classList.add("off");
+    $("sub").textContent=bw>0&&fac>0?`RER ${Math.round(R)} × ${fac} = ${Math.round(K)} kcal · 사료를 고르세요`:"체중과 사료를 입력하세요"}
+  try{localStorage.setItem("fc2",JSON.stringify({st,bw:$("bw").value,fac:$("fac").value}))}catch(e){}
+}
+function list(){
+  const toks=$("q").value.trim().split(/\s+/).map(norm).filter(Boolean),q=toks.length>0;
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===st.tab));
+  const it=FOODS.filter(f=>st.tab==="전체"||f.sp===st.tab||(st.tab!=="공용"&&f.sp==="공용")).map(f=>({f,s:q?score(f,toks):1})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.f.n.localeCompare(b.f.n,"ko")).map(x=>x.f);
+  const row=f=>`<button type="button" class="it" data-i="${f.i}" aria-selected="${f.i===st.food}"><span class="n">${esc(f.n)}</span>${st.tab==="전체"?`<span class="tag">${f.sp}</span>`:""}<span class="kc">${f.k} kcal/${f.u}</span></button>`;
+  if(!it.length){$("items").innerHTML=`<div class="none">‘${esc($("q").value)}’ 검색 결과가 없습니다</div>`;return}
+  const order=["고양이","강아지","공용","기타"];
+  $("items").innerHTML=q?it.map(row).join(""):order.map(g=>{const a=it.filter(f=>f.sp===g).sort((x,y)=>x.n.localeCompare(y.n,"ko"));return a.length?`<div class="gh">${g}</div>`+a.map(row).join(""):""}).join("");
+}
+function open(){$("sheet").classList.add("on");$("q").value="";list();document.body.style.overflow="hidden";setTimeout(()=>$("q").focus(),50)}
+function close(){$("sheet").classList.remove("on");document.body.style.overflow="";$("pick").focus()}
+["bw","fac"].forEach(k=>$(k).addEventListener("input",calc));
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b){st.n=+b.dataset.n;calc()}});
+$("pick").addEventListener("click",open);
+$("close").addEventListener("click",close);$("scrim").addEventListener("click",close);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("sheet").classList.contains("on"))close()});
+$("q").addEventListener("input",list);
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){st.tab=b.dataset.t;list()}});
+$("items").addEventListener("click",e=>{const b=e.target.closest(".it");if(b){st.food=+b.dataset.i;calc();close()}});
+calc();
+}
 </script>
 </body>
 </html>
