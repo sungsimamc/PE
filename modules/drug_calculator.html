@@ -160,17 +160,17 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
     <div class="card">
       <div class="two">
         <div><label class="lb" for="kSerum">혈청 K</label><div class="fld"><input id="kSerum" inputmode="decimal" placeholder="3.0"><span class="u">mEq/L</span></div></div>
-        <div><label class="lb" for="kAdd">추가량 (1 L당)</label><div class="fld"><input id="kAdd" inputmode="decimal" placeholder="20"><span class="u">mEq/L</span></div></div>
+        <div><label class="lb" for="kAdd">목표 K (최종 농도)</label><div class="fld"><input id="kAdd" inputmode="decimal" placeholder="20"><span class="u">mEq/L</span></div></div>
       </div>
-      <table class="kt" id="kTable"><thead><tr><th>혈청 K (mEq/L)</th><th>1 L당 KCl</th><th>최대 속도</th></tr></thead><tbody></tbody></table>
+      <table class="kt" id="kTable"><thead><tr><th>혈청 K (mEq/L)</th><th>목표 K</th><th>최대 속도</th></tr></thead><tbody></tbody></table>
       <div class="row"><label class="lb" for="kFluid">수액 종류</label><select class="sel fluidSel" id="kFluid"></select></div>
       <div class="row two">
         <div><label class="lb" for="kBw">체중</label><div class="fld"><input id="kBw" inputmode="decimal" placeholder="0"><span class="u">kg</span></div></div>
         <div><label class="lb" for="kRate">수액 속도</label><div class="fld"><input id="kRate" inputmode="decimal" placeholder="0"><span class="u">mL/hr</span></div></div>
       </div>
     </div>
-    <p class="ref"><b>계산식</b> 수액은 500 mL 고정. 넣을 KCl(mEq) = 1 L당 추가량 × 0.5, mL = mEq ÷ 2. 수액 자체 K = 라벨 KCl g/L × 1000 ÷ 74.55 (하트만 이노엔 KCl 0.4 g/L = 5.4, 플라스마솔루션A 0.37 g/L = 5.0 mEq/L). 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 앰플 부피). K 주입 속도 = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
-    <b>근거</b> DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice — 혈청 K별 KCl 보충 표(표 값은 “1 L에 추가할 양”). 같은 표: Vet Clin Small Anim 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2. 수액 성분: 식약처 허가 정보(health.kr).</p>
+    <p class="ref"><b>계산식</b> 수액은 500 mL 고정. 표 값을 최종 K 목표로 보고 수액 자체 K만큼 빼고 넣는다: 넣을 KCl(mEq) = (목표 K − 수액 자체 K) × 0.5 L, mL = mEq ÷ 2. 수액 자체 K = 라벨 KCl g/L × 1000 ÷ 74.55 (하트만 이노엔 KCl 0.4 g/L = 5.4, 플라스마솔루션A 0.37 g/L = 5.0 mEq/L). 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 앰플 부피). K 주입 속도 = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
+    <b>근거</b> DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice — 혈청 K별 KCl 보충 표(원 표 값은 “1 L에 추가할 양” — 병원은 최종 목표로 쓰고 수액 자체 K를 빼기로 함). 같은 표: Vet Clin Small Anim 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2. 수액 성분: 식약처 허가 정보(health.kr).</p>
   </section>
 
   <!-- 4. 인 보충 -->
@@ -315,7 +315,7 @@ function calcCri(){
 }
 
 /* ---------- 3. KCl ---------- */
-$("kTable").tBodies[0].innerHTML=DC.K_TABLE.map((r,i)=>`<tr data-i="${i}"><td>${r.label}</td><td>${r.add} mEq</td><td>${r.maxRate} mL/kg/hr</td></tr>`).join("");
+$("kTable").tBodies[0].innerHTML=DC.K_TABLE.map((r,i)=>`<tr data-i="${i}"><td>${r.label}</td><td>${r.add} mEq/L</td><td>${r.maxRate} mL/kg/hr</td></tr>`).join("");
 $("kSerum").addEventListener("input",()=>{S.kAuto=true});
 $("kAdd").addEventListener("input",()=>{S.kAuto=false});
 function calcKcl(){
@@ -323,13 +323,13 @@ function calcKcl(){
   document.querySelectorAll("#kTable tbody tr").forEach(tr=>tr.classList.toggle("on",!!row&&DC.K_TABLE[tr.dataset.i]===row));
   if(S.kAuto&&row)$("kAdd").value=row.add;
   const bw=num("kBw"),rate=num("kRate"),f=fl("kFluid");
-  const r=DC.kcl({addPerL:num("kAdd"),bagMl:K_BAG,baseK:f.k,kConc:DC.KCL_AMP,bw,rate});
+  const r=DC.kcl({targetPerL:num("kAdd"),bagMl:K_BAG,baseK:f.k,kConc:DC.KCL_AMP,bw,rate});
   let m=num("kSerum")>5?"혈청 K가 5.0을 넘으면 표에 따른 보충 대상이 아닙니다.":"";
-  if(r.err){big("kBig",null);$("kSub").textContent="혈청 K(또는 추가량)와 수액량을 입력하세요";warn("kMsg",m);return}
+  if(r.err){big("kBig",null);$("kSub").textContent=isNaN(num("kAdd"))?"혈청 K(또는 목표 K)를 입력하세요":"";warn("kMsg",isNaN(num("kAdd"))?m:(m?m+"<br>":"")+r.err);return}
   big("kBig",r.ml);
-  const baseMeq=f.k*K_BAG/1000;
   let s=`KCl <strong>${fmt(r.mEq)} mEq</strong>를 ${f.name.split(" (")[0]} ${K_BAG} mL에`+
-    `<br>최종 K <strong>${fmt(r.finalK)} mEq/L</strong>`+(f.k?` = (수액 자체 ${fmt(baseMeq)} + 추가 ${fmt(r.mEq)} mEq) ÷ ${fmt(K_BAG+r.ml)} mL`:"");
+    (f.k?`<br>= (목표 ${fmt(num("kAdd"))} − 수액 자체 ${fmt(f.k)}) mEq/L × 0.5 L`:"")+
+    `<br>최종 K <strong>${fmt(r.finalK)} mEq/L</strong> (앰플 ${fmt(r.ml)} mL만큼 부피가 늘어난 값)`;
   if(r.maxMlHr)s+=`<br>0.5 mEq/kg/hr 상한 속도 <strong>${fmt(r.maxMlHr)} mL/hr</strong>`;
   if(row&&bw>0)s+=`<br>표 최대 속도 ${row.maxRate} mL/kg/hr × ${fmt(bw)} kg = ${fmt(row.maxRate*bw)} mL/hr`;
   $("kSub").innerHTML=s;

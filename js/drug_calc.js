@@ -81,10 +81,13 @@ const DC = (() => {
   ];
   const kRow = k => (Number.isFinite(k) && k > 0 ? K_TABLE.find(r => k <= r.max) || null : null);
   const K_LIMIT = 0.5; // mEq/kg/hr
-  function kcl({ addPerL, bagMl, baseK, kConc, bw, rate }) {
-    if (![addPerL, bagMl, kConc].every(x => Number.isFinite(x) && x > 0)) return { err: "추가량·수액량·KCl 농도를 입력하세요" };
+  //    표 값을 최종 K 목표(mEq/L)로 보고 수액 자체 K만큼 빼고 넣는다 (원장 결정 2026-12-11):
+  //    넣을 KCl(mEq) = (목표 − 수액 자체 K) × 수액량(L)
+  function kcl({ targetPerL, bagMl, baseK, kConc, bw, rate }) {
+    if (![targetPerL, bagMl, kConc].every(x => Number.isFinite(x) && x > 0)) return { err: "목표 K·수액량·KCl 농도를 입력하세요" };
     const b = Number.isFinite(baseK) && baseK > 0 ? baseK : 0;
-    const mEq = addPerL * bagMl / 1000;
+    if (targetPerL <= b) return { err: `목표 K가 수액 자체 K(${Math.round(b * 100) / 100} mEq/L) 이하라 넣을 KCl이 없습니다` };
+    const mEq = (targetPerL - b) * bagMl / 1000;
     const ml = mEq / kConc;
     const finalK = (mEq + b * bagMl / 1000) / ((bagMl + ml) / 1000); // 넣은 KCl 부피까지 반영한 최종 K mEq/L
     const out = { mEq, ml, finalK };

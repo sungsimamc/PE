@@ -70,13 +70,14 @@ n++; if (DC.kRow(5.5) !== null) { fail++; console.log("FAIL K 5.5 → 표 밖");
 // 표의 최대 속도가 0.5 mEq/kg/hr 원칙과 맞는지: 추가량 × 최대속도 ≤ 0.505
 DC.K_TABLE.forEach(t => eq(`표 ${t.label} 속도×농도`, t.add * t.maxRate / 1000, 0.5, 0.021));
 // 1 L NS(0)에 40 mEq/L, 2 mEq/mL → 40 mEq = 20 mL. 최종 K = 40/1.02 = 39.216
-r = DC.kcl({ addPerL: 40, bagMl: 1000, baseK: 0, kConc: 2, bw: 10, rate: 50 });
+r = DC.kcl({ targetPerL: 40, bagMl: 1000, baseK: 0, kConc: 2, bw: 10, rate: 50 });
 eq("KCl mEq", r.mEq, 40); eq("KCl mL", r.ml, 20); eq("최종 K", r.finalK, 39.216);
 eq("K mEq/kg/hr", r.kPerKgHr, 39.216 * 50 / 1000 / 10, 1e-4);         // 0.196
 eq("0.5 상한 mL/hr", r.maxMlHr, 0.5 * 1000 / 39.216 * 10, 0.01);        // 127.5
-// 500 mL LRS(4)에 20 mEq/L → 10 mEq = 5 mL; 최종 K = (10+2)/0.505 = 23.762
-r = DC.kcl({ addPerL: 20, bagMl: 500, baseK: 4, kConc: 2 });
-eq("LRS KCl mL", r.ml, 5); eq("LRS 최종 K", r.finalK, 23.762);
+// 빼고 넣기: 500 mL LRS(4)에 목표 20 mEq/L → (20−4)×0.5 = 8 mEq = 4 mL; 최종 K = (8+2)/0.504 = 19.841
+r = DC.kcl({ targetPerL: 20, bagMl: 500, baseK: 4, kConc: 2 });
+eq("LRS KCl mEq", r.mEq, 8); eq("LRS KCl mL", r.ml, 4); eq("LRS 최종 K", r.finalK, 19.841);
+isErr("목표 ≤ 수액 자체 K", DC.kcl({ targetPerL: 4, bagMl: 500, baseK: 5, kConc: 2 }));
 
 // ── 4. 수액 ──
 // 개 10 kg: 132 × 10^0.75 = 132 × 5.6234 = 742.29 mL/day
@@ -111,9 +112,12 @@ eq("하트만 이노엔 0.4 g/L", DC.fluidK("hart"), 5.366, 0.001);
 // 포스텐: 136.1 mg/mL ÷ 136.09 = 1.0001 mmol/mL
 eq("포스텐 P mmol/mL", DC.PHOSTEN.p, 1, 0.001); eq("포스텐 K mEq/mL", DC.PHOSTEN.k, 1, 0.001);
 eq("플라스마솔루션A 0.37 g/L", DC.fluidK("psa"), 4.963, 0.001);
-// 하트만(이노엔) 1 L에 20 mEq/L 추가: 20 mEq = 10 mL, 최종 K = (20+5.366)/1.01 = 25.115
-r = DC.kcl({ addPerL: 20, bagMl: 1000, baseK: DC.fluidK("hart"), kConc: DC.KCL_AMP });
-eq("하트만 KCl mL", r.ml, 10); eq("하트만 최종 K", r.finalK, 25.115);
+// 하트만(이노엔) 500 mL 목표 20: (20−5.366)×0.5 = 7.317 mEq = 3.658 mL, 최종 K = 10/0.503658 = 19.855
+r = DC.kcl({ targetPerL: 20, bagMl: 500, baseK: DC.fluidK("hart"), kConc: DC.KCL_AMP });
+eq("하트만 KCl mEq", r.mEq, 7.317); eq("하트만 KCl mL", r.ml, 3.658); eq("하트만 최종 K", r.finalK, 19.855);
+// 플라스마솔루션A 500 mL 목표 60 (혈청 K 2.5): (60−4.963)×0.5 = 27.518 mEq = 13.759 mL, 최종 K = 30/0.513759 = 58.393
+r = DC.kcl({ targetPerL: 60, bagMl: 500, baseK: DC.fluidK("psa"), kConc: DC.KCL_AMP });
+eq("PSA KCl mEq", r.mEq, 27.518); eq("PSA KCl mL", r.ml, 13.759); eq("PSA 최종 K", r.finalK, 58.393);
 // 포스텐: 10 kg 0.03 mmol/kg/hr, NS 500 mL 25 mL/hr → 6 mmol = 6 mL, K 6 mEq, 최종 K 6/0.506 = 11.858
 r = DC.phos({ bw: 10, dose: 0.03, pConc: DC.PHOSTEN.p, kConc: DC.PHOSTEN.k, bagMl: 500, rate: 25, baseK: 0 });
 eq("포스텐 mL", r.ml, 6, 0.001); eq("포스텐 K mEq", r.kMeq, 6, 1e-9); eq("포스텐 최종 K", r.finalK, 11.858, 0.002);
