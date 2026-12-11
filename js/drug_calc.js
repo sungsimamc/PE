@@ -5,6 +5,18 @@
 const DC = (() => {
   const NACL_MW = 58.44;    // g/mol
   const NAHCO3_MW = 84.007; // g/mol
+  const KCL_MW = 74.55;     // g/mol
+
+  // 수액 종류 → K mEq/L = 라벨의 KCl g/L × 1000 ÷ 74.55 (식약처 허가 성분, health.kr)
+  const FLUIDS = [
+    { id: "ns", name: "생리식염수 0.9%", kclGL: 0, ca: false },
+    { id: "hart3", name: "하트만 (대한약품, KCl 0.3 g/L)", kclGL: 0.3, ca: true },
+    { id: "hart4", name: "하트만 (이노엔, KCl 0.4 g/L)", kclGL: 0.4, ca: true },
+    { id: "psa", name: "플라스마솔루션A (KCl 0.37 g/L)", kclGL: 0.37, ca: false },
+    { id: "dw5", name: "5% 포도당", kclGL: 0, ca: false },
+  ].map(f => ({ ...f, k: f.kclGL * 1000 / KCL_MW }));
+  const fluidK = id => { const f = FLUIDS.find(x => x.id === id); return f ? f.k : NaN; };
+  const KCL_AMP = 2; // mEq/mL (병원 KCl 앰플 고정)
 
   // 1) 두 용액 혼합(희석) — 질량 보존: Ca·Va + Cb·Vb = Ct·(Va+Vb)  (alligation)
   //    mode "total": 완성 총량 V 기준 → Va = V·(Ct−Cb)/(Ca−Cb), Vb = V − Va
@@ -105,7 +117,23 @@ const DC = (() => {
     return { mEq, ml: mEq / c, conc: c, q: mEq / 4, qMl: mEq / 4 / c, h: mEq / 2, hMl: mEq / 2 / c, perKg: mEq / bw, bd: d };
   }
 
-  return { mix, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
+  // 6) 인 보충 — 수액에 섞어 줄 때: 넣을 P(mmol) = 용량(mmol/kg/hr) × 체중 × 수액량 ÷ 수액 속도
+  function phos({ bw, dose, pConc, kConc, bagMl, rate, baseK }) {
+    if (![bw, dose, pConc].every(x => Number.isFinite(x) && x > 0)) return { err: "체중·용량·제품 P 농도를 입력하세요" };
+    const perHr = dose * bw;                         // mmol P/hr
+    const kc = Number.isFinite(kConc) && kConc > 0 ? kConc : 0;
+    const kPerKgHr = dose * kc / pConc;              // 인산 제품에서 같이 들어가는 K (mEq/kg/hr)
+    if (![bagMl, rate].every(x => Number.isFinite(x) && x > 0)) return { err: "수액량과 수액 속도를 입력하세요", perHr, kPerKgHr };
+    const mmol = perHr * bagMl / rate;
+    const ml = mmol / pConc;
+    const kMeq = ml * kc;
+    const b = Number.isFinite(baseK) && baseK > 0 ? baseK : 0;
+    const vol = bagMl + ml;
+    return { perHr, kPerKgHr, mmol, ml, kMeq, hours: bagMl / rate, pPerL: mmol / vol * 1000,
+      finalK: (kMeq + b * bagMl / 1000) / (vol / 1000) };
+  }
+
+  return { mix, FLUIDS, fluidK, KCL_AMP, KCL_MW, phos, naclNaMeqPerMl, naclOsm, cri, PER_HR, CONC, K_TABLE, kRow, K_LIMIT, kcl, fluid, bicarb, bicarbMeqPerMl };
 })();
 
 if (typeof module !== "undefined") module.exports = DC;

@@ -99,5 +99,32 @@ eq("NaHCO3 mEq", r.mEq, 45, 1e-9); eq("8.4% mL", r.ml, 45, 0.01); eq("1/4 mEq", 
 eq("8.4% mEq/mL", DC.bicarbMeqPerMl(8.4), 1.0, 0.001); eq("7% mEq/mL", DC.bicarbMeqPerMl(7), 0.833, 0.001);
 eq("BE −15 입력도 같게", DC.bicarb({ bw: 10, bd: -15, pct: 8.4 }).mEq, 45, 1e-9);
 
+// ── HTS 11.7% 고정 ──
+// NS: 100×(7.2−0.9)/(11.7−0.9) = 630/10.8 = 58.333 / 주사용수: 100×7.2/11.7 = 61.538
+eq("11.7+NS→7.2 100mL", DC.mix({ ca: 11.7, cb: 0.9, ct: 7.2, vol: 100, mode: "total" }).va, 58.333);
+eq("11.7+주사용수→7.2 100mL", DC.mix({ ca: 11.7, cb: 0, ct: 7.2, vol: 100, mode: "total" }).va, 61.538);
+eq("11.7+NS→3 50mL", DC.mix({ ca: 11.7, cb: 0.9, ct: 3, vol: 50, mode: "total" }).va, 9.722); // 50×2.1/10.8
+
+// ── 수액 자체 K (KCl g/L ÷ 74.55) ──
+eq("NS K", DC.fluidK("ns"), 0, 1e-9);
+eq("하트만 대한 0.3 g/L", DC.fluidK("hart3"), 4.024, 0.001);
+eq("하트만 이노엔 0.4 g/L", DC.fluidK("hart4"), 5.366, 0.001);
+eq("플라스마솔루션A 0.37 g/L", DC.fluidK("psa"), 4.963, 0.001);
+// 하트만(대한) 1 L에 20 mEq/L 추가: 20 mEq = 10 mL, 최종 K = (20+4.024)/1.01 = 23.786
+r = DC.kcl({ addPerL: 20, bagMl: 1000, baseK: DC.fluidK("hart3"), kConc: DC.KCL_AMP });
+eq("하트만 KCl mL", r.ml, 10); eq("하트만 최종 K", r.finalK, 23.786);
+
+// ── 인 보충 ──
+// 10 kg, 0.03 mmol/kg/hr = 0.3 mmol/hr; NS 500 mL를 25 mL/hr(20시간) → 6 mmol = 2 mL(3 mmol/mL), K 8.8 mEq
+r = DC.phos({ bw: 10, dose: 0.03, pConc: 3, kConc: 4.4, bagMl: 500, rate: 25, baseK: 0 });
+eq("인 mmol/hr", r.perHr, 0.3, 1e-9); eq("인 mmol", r.mmol, 6, 1e-9); eq("인 제품 mL", r.ml, 2, 1e-9);
+eq("인 K mEq", r.kMeq, 8.8, 1e-9); eq("인 시간", r.hours, 20, 1e-9);
+eq("인 최종 P mmol/L", r.pPerL, 6 / 0.502, 0.001); eq("인 최종 K", r.finalK, 8.8 / 0.502, 0.001);
+eq("인 제품 K mEq/kg/hr", r.kPerKgHr, 0.044, 1e-9);
+// 역산: 최종 P × 속도 ÷ 체중 ≈ 용량 (제품 부피 2 mL만큼 약간 작음)
+eq("인 역산 mmol/kg/hr", r.pPerL * 25 / 1000 / 10, 0.03, 0.0002);
+eq("인산나트륨(K 0)", DC.phos({ bw: 10, dose: 0.03, pConc: 3, kConc: 0, bagMl: 500, rate: 25 }).kMeq, 0, 1e-9);
+isErr("인 수액량 없음", DC.phos({ bw: 10, dose: 0.03, pConc: 3, kConc: 4.4 }));
+
 console.log(`\n${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);

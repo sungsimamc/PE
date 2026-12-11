@@ -69,46 +69,36 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
 </header>
 <main>
   <nav class="tabs" id="tabs" aria-label="계산 종류">
-    <button type="button" data-p="mix">농도 혼합</button>
+    <button type="button" data-p="mix">HTS</button>
     <button type="button" data-p="cri">CRI</button>
     <button type="button" data-p="kcl">KCl 보충</button>
+    <button type="button" data-p="phos">인 보충</button>
     <button type="button" data-p="fluid">수액 속도</button>
     <button type="button" data-p="bicarb">중탄산</button>
   </nav>
 
-  <!-- 1. 농도 혼합 -->
+  <!-- 1. HTS -->
   <section id="p-mix" class="pane">
     <div class="card" aria-live="polite">
-      <div class="k" id="mixCap">A 용액</div>
+      <div class="k">11.7% NaCl</div>
       <div class="big"><b id="mixBig" class="off">0</b><span>mL</span></div>
       <div class="sub" id="mixSub"></div>
       <div id="mixMsg"></div>
     </div>
     <div class="card">
-      <span class="lb">빠른 설정</span>
-      <div class="chips" id="mixPre">
-        <button type="button" data-v="11.2,0.9,7.2,NaCl">7.2% HTS</button>
-        <button type="button" data-v="11.2,0.9,3,NaCl">3% NaCl</button>
-        <button type="button" data-v="50,0,5,DW">5% 포도당</button>
-        <button type="button" data-v="50,0,2.5,DW">2.5% 포도당</button>
-      </div>
-      <div class="row"><span class="lb">용질</span><div class="seg" id="mixSolute"><button type="button" data-v="NaCl">NaCl</button><button type="button" data-v="DW">포도당</button><button type="button" data-v="etc">기타</button></div></div>
-      <div class="row two">
-        <div><label class="lb" for="mA">A — 진한 용액</label><div class="fld"><input id="mA" inputmode="decimal" placeholder="11.2"><span class="u">%</span></div></div>
-        <div><label class="lb" for="mB">B — 묽은 용액</label><div class="fld"><input id="mB" inputmode="decimal" placeholder="0.9"><span class="u">%</span></div></div>
-      </div>
+      <span class="lb">섞을 용액</span>
+      <div class="seg" id="mixB"><button type="button" data-v="0.9">생리식염수 0.9%</button><button type="button" data-v="0">주사용수</button></div>
       <div class="row two">
         <div><label class="lb" for="mT">목표 농도</label><div class="fld"><input id="mT" inputmode="decimal" placeholder="7.2"><span class="u">%</span></div></div>
-        <div><label class="lb" for="mV" id="mVL">완성 총량</label><div class="fld"><input id="mV" inputmode="decimal" placeholder="100"><span class="u">mL</span></div></div>
+        <div><label class="lb" for="mV">완성 총량</label><div class="fld"><input id="mV" inputmode="decimal" placeholder="100"><span class="u">mL</span></div></div>
       </div>
-      <div class="row"><span class="lb">기준</span><div class="seg" id="mixMode"><button type="button" data-v="total">완성 총량 기준</button><button type="button" data-v="add">기존 B 수액에 추가</button></div></div>
       <div class="row two">
         <div><label class="lb" for="mBw">체중 (선택)</label><div class="fld"><input id="mBw" inputmode="decimal" placeholder="—"><span class="u">kg</span></div></div>
         <div><label class="lb" for="mMk">투여량 (선택)</label><div class="fld"><input id="mMk" inputmode="decimal" placeholder="—"><span class="u">mL/kg</span></div></div>
       </div>
-      <p class="ref">‘완성 총량 기준’에서 체중과 mL/kg를 넣으면 완성 총량이 체중 × mL/kg로 바뀝니다. 투여량은 처방대로 넣으세요.</p>
+      <p class="ref">체중과 mL/kg를 넣으면 완성 총량이 체중 × mL/kg로 바뀝니다.</p>
     </div>
-    <p class="ref"><b>계산식</b> 혼합 전후 용질량이 같다: A%·Va + B%·Vb = 목표%·(Va+Vb). 완성 총량 V이면 Va = V×(목표−B)/(A−B), 기존 B V mL에 더하면 Va = V×(목표−B)/(A−목표). 두 액의 부피는 그대로 더해진다고 본다.<br>
+    <p class="ref"><b>계산식</b> 섞기 전후 NaCl 양이 같다: 11.7%·Va + B%·Vb = 목표%·(Va+Vb) → 11.7% 양 = 총량 × (목표 − B) ÷ (11.7 − B), 나머지가 섞을 용액(주사용수는 B = 0).<br>
     <b>근거</b> Ansel's Pharmaceutical Calculations, “Alligation” · NaCl 1% = 10 mg/mL, 분자량 58.44 → Na 0.171 mEq/mL, 이론 삼투농도 342 mOsm/L (0.9% = 308, 7.2% = 2,464 mOsm/L).</p>
   </section>
 
@@ -121,13 +111,13 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
       <div id="criMsg"></div>
     </div>
     <div class="card">
-      <label class="lb" for="cDrug">약물 (농도만 채워짐 — 바이알 농도를 꼭 확인)</label>
+      <label class="lb" for="cDrug">약물</label>
       <select class="sel" id="cDrug"></select>
       <div class="row two">
         <div><label class="lb" for="cBw">체중</label><div class="fld"><input id="cBw" inputmode="decimal" placeholder="0"><span class="u">kg</span></div></div>
         <div><label class="lb" for="cDose">용량</label><div class="fld"><input id="cDose" inputmode="decimal" placeholder="0"><select id="cUnit" aria-label="용량 단위"></select></div></div>
       </div>
-      <div class="row"><label class="lb" for="cConc">원액 농도</label><div class="fld"><input id="cConc" inputmode="decimal" placeholder="0"><select id="cCU" aria-label="농도 단위"><option>mg/mL</option><option>mcg/mL</option><option>U/mL</option></select></div></div>
+      <div class="row"><label class="lb" for="cConc">원액 농도 (바이알 확인)</label><div class="fld"><input id="cConc" inputmode="decimal" placeholder="0"><span class="u">mg/mL</span></div></div>
       <div class="row"><span class="lb">방법</span><div class="seg" id="criMode"><button type="button" data-v="direct">원액 그대로 펌프</button><button type="button" data-v="dilute">희석해서 주입</button></div></div>
       <div id="criDil" class="row two">
         <div><label class="lb" for="cVol">희석 총량</label><div class="fld"><input id="cVol" inputmode="decimal" placeholder="50"><span class="u">mL</span></div>
@@ -136,13 +126,13 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
       </div>
     </div>
     <p class="ref"><b>계산식</b> 시간당 약량 = 용량 × 체중 (mcg/kg/min은 ×60÷1000, mg/kg/day는 ÷24로 mg/hr 환산). 원액 펌프: mL/hr = (mg/hr) ÷ (mg/mL). 희석: 넣을 약 = (mg/hr) × 총량 ÷ 주입속도, 원액 mL = 약량 ÷ 원액 농도, 나머지는 희석액.<br>
-    <b>근거</b> Plumb's Veterinary Drug Handbook · Silverstein &amp; Hopper, Small Animal Critical Care Medicine, CRI 계산. 용량 범위는 넣지 않았다 — 처방 용량을 그대로 입력.</p>
+    <b>근거</b> Plumb's Veterinary Drug Handbook · Silverstein &amp; Hopper, Small Animal Critical Care Medicine, CRI 계산. 용량은 처방대로 입력.</p>
   </section>
 
   <!-- 3. KCl -->
   <section id="p-kcl" class="pane">
     <div class="card" aria-live="polite">
-      <div class="k">수액에 넣을 KCl</div>
+      <div class="k">수액에 넣을 KCl (2 mEq/mL)</div>
       <div class="big"><b id="kBig" class="off">0</b><span>mL</span></div>
       <div class="sub" id="kSub"></div>
       <div id="kMsg"></div>
@@ -153,23 +143,48 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
         <div><label class="lb" for="kAdd">추가량 (1 L당)</label><div class="fld"><input id="kAdd" inputmode="decimal" placeholder="20"><span class="u">mEq/L</span></div></div>
       </div>
       <table class="kt" id="kTable"><thead><tr><th>혈청 K (mEq/L)</th><th>1 L당 KCl</th><th>최대 속도</th></tr></thead><tbody></tbody></table>
-      <div class="row two">
-        <div><label class="lb" for="kBag">수액량</label><div class="fld"><input id="kBag" inputmode="decimal" placeholder="1000"><span class="u">mL</span></div>
-          <div class="chips" data-for="kBag"><button type="button">100</button><button type="button">250</button><button type="button">500</button><button type="button">1000</button></div></div>
-        <div><label class="lb" for="kBase">수액 자체 K</label><div class="fld"><input id="kBase" inputmode="decimal" placeholder="0"><span class="u">mEq/L</span></div>
-          <div class="chips" data-for="kBase"><button type="button" data-v="0">NS 0</button><button type="button" data-v="4">LRS 4</button><button type="button" data-v="5">P-Lyte 5</button></div></div>
-      </div>
-      <div class="row"><label class="lb" for="kConc">KCl 앰플 농도</label><div class="fld"><input id="kConc" inputmode="decimal" placeholder="2"><span class="u">mEq/mL</span></div></div>
+      <div class="row"><label class="lb" for="kFluid">수액 종류</label><select class="sel fluidSel" id="kFluid"></select></div>
+      <div class="row"><label class="lb" for="kBag">수액량</label><div class="fld"><input id="kBag" inputmode="decimal" placeholder="1000"><span class="u">mL</span></div>
+        <div class="chips" data-for="kBag"><button type="button">100</button><button type="button">250</button><button type="button">500</button><button type="button">1000</button></div></div>
       <div class="row two">
         <div><label class="lb" for="kBw">체중</label><div class="fld"><input id="kBw" inputmode="decimal" placeholder="0"><span class="u">kg</span></div></div>
         <div><label class="lb" for="kRate">수액 속도</label><div class="fld"><input id="kRate" inputmode="decimal" placeholder="0"><span class="u">mL/hr</span></div></div>
       </div>
     </div>
-    <p class="ref"><b>계산식</b> 넣을 KCl(mEq) = 1 L당 추가량 × 수액량 ÷ 1000, mL = mEq ÷ 앰플 농도. 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 넣은 앰플 부피). K 주입 속도(mEq/kg/hr) = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
-    <b>근거</b> DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice — 혈청 K별 KCl 보충 표(표 값은 “1 L에 추가할 양”). 같은 표: Vet Clin Small Anim 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2. 앰플 농도는 제품 라벨 확인(15% KCl ≈ 2 mEq/mL).</p>
+    <p class="ref"><b>계산식</b> 넣을 KCl(mEq) = 1 L당 추가량 × 수액량 ÷ 1000, mL = mEq ÷ 2. 수액 자체 K = 라벨 KCl g/L × 1000 ÷ 74.55 (하트만 대한약품 4.0, 이노엔 5.4, 플라스마솔루션A 5.0 mEq/L). 최종 K = (넣은 K + 수액 자체 K) ÷ (수액량 + 앰플 부피). K 주입 속도 = 최종 K × 수액 속도 ÷ 1000 ÷ 체중, <b>0.5 mEq/kg/hr 넘지 않기</b>.<br>
+    <b>근거</b> DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice — 혈청 K별 KCl 보충 표(표 값은 “1 L에 추가할 양”). 같은 표: Vet Clin Small Anim 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2. 수액 성분: 식약처 허가 정보(health.kr).</p>
   </section>
 
-  <!-- 4. 수액 -->
+  <!-- 4. 인 보충 -->
+  <section id="p-phos" class="pane">
+    <div class="card" aria-live="polite">
+      <div class="k">수액에 넣을 인산 제품</div>
+      <div class="big"><b id="pBig" class="off">0</b><span>mL</span></div>
+      <div class="sub" id="pSub"></div>
+      <div id="pMsg"></div>
+    </div>
+    <div class="card">
+      <div class="two">
+        <div><label class="lb" for="pBw">체중</label><div class="fld"><input id="pBw" inputmode="decimal" placeholder="0"><span class="u">kg</span></div></div>
+        <div><label class="lb" for="pDose">용량</label><div class="fld"><input id="pDose" inputmode="decimal" placeholder="0.01–0.03"><span class="u">mmol/kg/hr</span></div></div>
+      </div>
+      <div class="row"><label class="lb" for="pFluid">수액 종류</label><select class="sel fluidSel" id="pFluid"></select></div>
+      <div class="row two">
+        <div><label class="lb" for="pBag">수액량</label><div class="fld"><input id="pBag" inputmode="decimal" placeholder="500"><span class="u">mL</span></div>
+          <div class="chips" data-for="pBag"><button type="button">100</button><button type="button">250</button><button type="button">500</button><button type="button">1000</button></div></div>
+        <div><label class="lb" for="pRate">수액 속도</label><div class="fld"><input id="pRate" inputmode="decimal" placeholder="0"><span class="u">mL/hr</span></div></div>
+      </div>
+      <div class="row two">
+        <div><label class="lb" for="pP">제품 인(P) 농도</label><div class="fld"><input id="pP" inputmode="decimal" placeholder="3"><span class="u">mmol/mL</span></div></div>
+        <div><label class="lb" for="pK">제품 K 농도</label><div class="fld"><input id="pK" inputmode="decimal" placeholder="4.4"><span class="u">mEq/mL</span></div></div>
+      </div>
+      <p class="ref">처음 값은 인산칼륨(K-Phos) 3 mmol P/mL · 4.4 mEq K/mL. 병원 제품 라벨로 바꾸세요. 인산나트륨이면 K 농도 0.</p>
+    </div>
+    <p class="ref"><b>계산식</b> 시간당 인 = 용량 × 체중(mmol/hr). 수액에 넣을 인(mmol) = 시간당 인 × 수액량 ÷ 수액 속도, 제품 mL = mmol ÷ 제품 P 농도. 같이 들어가는 K = 제품 mL × 제품 K 농도 → 수액 자체 K와 합쳐 K 주입 속도(0.5 mEq/kg/hr 이하)를 다시 계산.<br>
+    <b>근거</b> 흔히 쓰는 범위 0.01–0.03 mmol/kg/hr(DiBartola·Plumb's), 중증·DKA 0.03–0.12 mmol/kg/hr (Cornell SACCM DKA 자료). 칼슘이 든 수액(하트만)과 섞으면 인산칼슘 침전 → 생리식염수 등 칼슘 없는 수액에 섞기. 용량은 처방대로 입력, 인·칼슘 재검.</p>
+  </section>
+
+  <!-- 5. 수액 -->
   <section id="p-fluid" class="pane">
     <div class="card" aria-live="polite">
       <div class="k">수액 속도</div>
@@ -186,13 +201,12 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
         <div><label class="lb" for="fHr">탈수 보충 시간</label><div class="fld"><input id="fHr" inputmode="decimal" placeholder="24"><span class="u">시간</span></div></div>
         <div><label class="lb" for="fLoss">지속 손실</label><div class="fld"><input id="fLoss" inputmode="decimal" placeholder="0"><span class="u">mL/day</span></div></div>
       </div>
-      <div class="row"><span class="lb">수액 세트 (펌프 없이 쓸 때)</span><div class="seg" id="fGtt"><button type="button" data-v="0">펌프</button><button type="button" data-v="20">20 gtt/mL</button><button type="button" data-v="60">60 gtt/mL</button></div></div>
     </div>
-    <p class="ref"><b>계산식</b> 유지량 개 132 × 체중<sup>0.75</sup>, 고양이 80 × 체중<sup>0.75</sup> mL/day. 탈수 보충 = 체중(kg) × 탈수% × 10 mL를 보충 시간에 나눔. 속도 = 유지량/24 + 탈수 보충/시간 + 지속 손실/24. 방울 수 = mL/hr × 세트 gtt/mL ÷ 60.<br>
+    <p class="ref"><b>계산식</b> 유지량 개 132 × 체중<sup>0.75</sup>, 고양이 80 × 체중<sup>0.75</sup> mL/day. 탈수 보충 = 체중(kg) × 탈수% × 10 mL를 보충 시간에 나눔. 속도 = 유지량/24 + 탈수 보충/시간 + 지속 손실/24.<br>
     <b>근거</b> 2024 AAHA Fluid Therapy Guidelines for Dogs and Cats (JAAHA 2024;60:131–163), Maintenance fluid rates 표 · 2013 AAHA/AAFP Fluid Therapy Guidelines. 쇼크 볼루스는 이 계산에 넣지 않았다.</p>
   </section>
 
-  <!-- 5. 중탄산 -->
+  <!-- 6. 중탄산 -->
   <section id="p-bicarb" class="pane">
     <div class="card" aria-live="polite">
       <div class="k">HCO₃⁻ 총 결핍량</div>
@@ -219,79 +233,72 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
 const $=id=>document.getElementById(id);
 const num=id=>{const v=String($(id).value).trim().replace(",",".");if(v==="")return NaN;const x=Number(v);return isFinite(x)?x:NaN};
 /* 숫자 표시: 10 이상 소수 1자리, 1 이상 2자리, 1 미만 유효숫자 3자리 */
-const fmt=x=>{if(!isFinite(x))return"—";const a=Math.abs(x);let s;
-  if(a>=10)s=(Math.round(x*10)/10).toLocaleString("ko-KR",{maximumFractionDigits:1});
-  else if(a>=1)s=String(Math.round(x*100)/100);
-  else if(a===0)s="0";
-  else s=String(Number(x.toPrecision(3)));
-  return s};
+const fmt=x=>{if(!isFinite(x))return"—";const a=Math.abs(x);
+  if(a>=10)return(Math.round(x*10)/10).toLocaleString("ko-KR",{maximumFractionDigits:1});
+  if(a>=1)return String(Math.round(x*100)/100);
+  if(a===0)return"0";
+  return String(Number(x.toPrecision(3)))};
 const mass=mg=>mg<1?fmt(mg*1000)+" mcg":fmt(mg)+" mg";
 const warn=(id,t)=>{$(id).innerHTML=t?`<div class="warn">${t}</div>`:""};
 const segSet=(id,v)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===String(v)));
 const segVal=id=>{const b=document.querySelector(`#${id} button[aria-pressed=true]`);return b?b.dataset.v:null};
 const big=(id,v)=>{const b=$(id);if(v==null){b.textContent="0";b.classList.add("off")}else{b.textContent=fmt(v);b.classList.remove("off")}};
+const HTS=11.7;
 
 /* ---------- 저장 ---------- */
-const INPUTS=["mA","mB","mT","mV","mBw","mMk","cBw","cDose","cConc","cVol","cRate","kSerum","kAdd","kBag","kBase","kConc","kBw","kRate","fBw","fDh","fHr","fLoss","bBw","bBd","bPct"];
-const SEGS={mixSolute:"NaCl",mixMode:"total",criMode:"direct",fSp:"dog",fGtt:"0"};
-let S={p:"mix",kAuto:true,drug:"",unit:"mcg/kg/min",cu:"mg/mL"};
-function save(){const o={S,v:{},g:{}};INPUTS.forEach(k=>o.v[k]=$(k).value);Object.keys(SEGS).forEach(k=>o.g[k]=segVal(k));try{localStorage.setItem("dc1",JSON.stringify(o))}catch(e){}}
+const INPUTS=["mT","mV","mBw","mMk","cBw","cDose","cConc","cVol","cRate","kSerum","kAdd","kBag","kBw","kRate","pBw","pDose","pBag","pRate","pP","pK","fBw","fDh","fHr","fLoss","bBw","bBd","bPct"];
+const SELS=["cDrug","cUnit","kFluid","pFluid"];
+const SEGS={mixB:"0.9",criMode:"direct",fSp:"dog"};
+let S={p:"mix",kAuto:true};
+function save(){const o={S,v:{},s:{},g:{}};INPUTS.forEach(k=>o.v[k]=$(k).value);SELS.forEach(k=>o.s[k]=$(k).value);Object.keys(SEGS).forEach(k=>o.g[k]=segVal(k));try{localStorage.setItem("dc2",JSON.stringify(o))}catch(e){}}
 
-/* ---------- 1. 혼합 ---------- */
+/* ---------- 수액 종류 ---------- */
+document.querySelectorAll(".fluidSel").forEach(s=>s.innerHTML=DC.FLUIDS.map(f=>`<option value="${f.id}">${f.name}</option>`).join(""));
+const fl=id=>DC.FLUIDS.find(f=>f.id===$(id).value);
+
+/* ---------- 1. HTS ---------- */
 function calcMix(){
-  const mode=segVal("mixMode"),sol=segVal("mixSolute");
   const bw=num("mBw"),mk=num("mMk");
-  if(mode!=="add"&&bw>0&&mk>0)$("mV").value=String(Math.round(bw*mk*10)/10);
-  $("mVL").textContent=mode==="add"?"기존 B 수액량":"완성 총량";
-  const r=DC.mix({ca:num("mA"),cb:num("mB"),ct:num("mT"),vol:num("mV"),mode});
-  const A=$("mA").value||"A",B=$("mB").value||"B",T=$("mT").value;
-  $("mixCap").textContent=`A ${A}% 용액`;
-  if(r.err){big("mixBig",null);$("mixSub").textContent="";warn("mixMsg",[num("mA"),num("mB"),num("mT"),num("mV")].some(isNaN)?"":r.err);if([num("mA"),num("mB"),num("mT"),num("mV")].some(isNaN))$("mixSub").textContent="농도 세 가지와 양을 입력하세요";return}
+  if(bw>0&&mk>0)$("mV").value=String(Math.round(bw*mk*10)/10);
+  const cb=Number(segVal("mixB")),bn=cb?"생리식염수":"주사용수";
+  const t=num("mT"),v=num("mV");
+  if(isNaN(t)||isNaN(v)){big("mixBig",null);$("mixSub").textContent="목표 농도와 완성 총량을 입력하세요";warn("mixMsg","");return}
+  const r=DC.mix({ca:HTS,cb,ct:t,vol:v,mode:"total"});
+  if(r.err){big("mixBig",null);$("mixSub").textContent="";warn("mixMsg",r.err);return}
   warn("mixMsg","");big("mixBig",r.va);
-  let s=mode==="add"
-    ? `B ${B}% <strong>${fmt(r.vb)} mL</strong>에 A ${A}% <strong>${fmt(r.va)} mL</strong>를 더하면<br>총 <strong>${fmt(r.total)} mL · ${fmt(r.check)}%</strong>`
-    : `A ${A}% <strong>${fmt(r.va)} mL</strong> + B ${B}% <strong>${fmt(r.vb)} mL</strong><br>= 총 <strong>${fmt(r.total)} mL · ${fmt(r.check)}%</strong>`;
-  if(mode!=="add"&&Number(B)>=0&&r.vb>0)s+=`<br>B ${fmt(r.total)} mL 백이면: ${fmt(r.va)} mL를 빼고 A ${fmt(r.va)} mL를 넣기`;
-  if(sol==="NaCl"){const t=num("mT");s+=`<br>Na ${fmt(DC.naclNaMeqPerMl(t))} mEq/mL · 이론 삼투농도 약 ${Math.round(DC.naclOsm(t)).toLocaleString("ko-KR")} mOsm/L`}
-  $("mixSub").innerHTML=s;
+  $("mixSub").innerHTML=`11.7% <strong>${fmt(r.va)} mL</strong> + ${bn} <strong>${fmt(r.vb)} mL</strong><br>= 총 <strong>${fmt(r.total)} mL · ${fmt(r.check)}%</strong>`+
+    (cb?`<br>생리식염수 ${fmt(r.total)} mL 백이면: ${fmt(r.va)} mL를 빼고 11.7% ${fmt(r.va)} mL를 넣기`:"")+
+    `<br>Na ${fmt(DC.naclNaMeqPerMl(t))} mEq/mL · 이론 삼투농도 약 ${Math.round(DC.naclOsm(t)).toLocaleString("ko-KR")} mOsm/L`;
 }
-$("mixPre").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const[a,bb,t,sol]=b.dataset.v.split(",");$("mA").value=a;$("mB").value=bb;$("mT").value=t;segSet("mixSolute",sol);run()});
 
 /* ---------- 2. CRI ---------- */
 /* 농도는 흔한 제품 기준 — 병원 바이알과 다르면 고쳐 쓰기. 용량은 넣지 않음 */
 const DRUGS=[
-  ["","직접 입력",null,null,"mcg/kg/min"],
-  ["fentanyl","fentanyl (50 mcg/mL)",50,"mcg/mL","mcg/kg/hr"],
-  ["lidocaine","lidocaine 2% (20 mg/mL)",20,"mg/mL","mcg/kg/min"],
-  ["ketamine","ketamine (50 mg/mL)",50,"mg/mL","mcg/kg/min"],
-  ["dexmed","dexmedetomidine (0.5 mg/mL)",0.5,"mg/mL","mcg/kg/hr"],
-  ["dobutamine","dobutamine (12.5 mg/mL)",12.5,"mg/mL","mcg/kg/min"],
-  ["norepi","norepinephrine (1 mg/mL)",1,"mg/mL","mcg/kg/min"],
-  ["metoclo","metoclopramide (5 mg/mL)",5,"mg/mL","mg/kg/day"],
-  ["furosemide","furosemide (10 mg/mL)",10,"mg/mL","mg/kg/hr"],
-  ["insulin","regular insulin (100 U/mL)",100,"U/mL","U/kg/hr"]
+  ["dobutamine","dobutamine",12.5,"mcg/kg/min"],
+  ["norepi","norepinephrine",1,"mcg/kg/min"],
+  ["metoclo","metoclopramide",5,"mg/kg/day"],
+  ["furosemide","furosemide",10,"mg/kg/hr"]
 ];
 $("cDrug").innerHTML=DRUGS.map(d=>`<option value="${d[0]}">${d[1]}</option>`).join("");
-$("cUnit").innerHTML=Object.keys(DC.PER_HR).map(u=>`<option>${u}</option>`).join("");
-$("cDrug").addEventListener("change",()=>{const d=DRUGS.find(x=>x[0]===$("cDrug").value);if(d&&d[2]!=null){$("cConc").value=d[2];$("cCU").value=d[3]}if(d)$("cUnit").value=d[4];run()});
-$("cUnit").addEventListener("change",()=>{const isU=$("cUnit").value==="U/kg/hr";if(isU)$("cCU").value="U/mL";else if($("cCU").value==="U/mL")$("cCU").value="mg/mL";run()});
-$("cCU").addEventListener("change",run);
+$("cUnit").innerHTML=["mcg/kg/min","mcg/kg/hr","mg/kg/hr","mg/kg/day"].map(u=>`<option>${u}</option>`).join("");
+function pickDrug(){const d=DRUGS.find(x=>x[0]===$("cDrug").value);if(d){$("cConc").value=d[2];$("cUnit").value=d[3]}}
+$("cDrug").addEventListener("change",()=>{pickDrug();run()});
+$("cUnit").addEventListener("change",run);
 function calcCri(){
   const mode=segVal("criMode");$("criDil").classList.toggle("hide",mode!=="dilute");
-  const unit=$("cUnit").value,cu=$("cCU").value,isU=unit==="U/kg/hr";
-  const r=DC.cri({bw:num("cBw"),dose:num("cDose"),unit,conc:num("cConc"),concUnit:cu,mode,vol:num("cVol"),rate:num("cRate")});
-  const amt=x=>isU?fmt(x)+" U":mass(x);
+  const r=DC.cri({bw:num("cBw"),dose:num("cDose"),unit:$("cUnit").value,conc:num("cConc"),concUnit:"mg/mL",mode,vol:num("cVol"),rate:num("cRate")});
   if(mode==="dilute"){$("criCap").textContent="희석액에 넣을 원액";$("criU").textContent="mL"}else{$("criCap").textContent="원액 주입 속도";$("criU").textContent="mL/hr"}
-  if(r.err){big("criBig",null);$("criSub").textContent=r.perHr?`시간당 ${amt(r.perHr)}`:"";const empty=[num("cBw"),num("cDose"),num("cConc")].some(isNaN);warn("criMsg",empty?"":r.err);if(empty)$("criSub").textContent="체중·용량·원액 농도를 입력하세요";return}
+  const empty=[num("cBw"),num("cDose"),num("cConc")].some(isNaN);
+  if(r.err){big("criBig",null);$("criSub").textContent=empty?"체중·용량·원액 농도를 입력하세요":(r.perHr?`시간당 ${mass(r.perHr)}`:"");warn("criMsg",empty?"":r.err);return}
   warn("criMsg","");
   if(mode==="dilute"){
     big("criBig",r.stockMl);
-    const fc=isU?fmt(r.finalConc)+" U/mL":(r.finalConc<1?fmt(r.finalConc*1000)+" mcg/mL":fmt(r.finalConc)+" mg/mL");
-    $("criSub").innerHTML=`원액 <strong>${fmt(r.stockMl)} mL</strong> (${amt(r.amt)}) + 희석액 <strong>${fmt(r.diluent)} mL</strong> = 총 ${fmt(num("cVol"))} mL<br><strong>${fmt(num("cRate"))} mL/hr</strong>로 주입 · 최종 ${fc} · ${fmt(r.hours)}시간분<br>시간당 ${amt(r.perHr)}`;
+    const fc=r.finalConc<1?fmt(r.finalConc*1000)+" mcg/mL":fmt(r.finalConc)+" mg/mL";
+    $("criSub").innerHTML=`원액 <strong>${fmt(r.stockMl)} mL</strong> (${mass(r.amt)}) + 희석액 <strong>${fmt(r.diluent)} mL</strong> = 총 ${fmt(num("cVol"))} mL<br><strong>${fmt(num("cRate"))} mL/hr</strong>로 주입 · 최종 ${fc} · ${fmt(r.hours)}시간분<br>시간당 ${mass(r.perHr)}`;
     if(r.stockMl<0.1)warn("criMsg",`원액이 ${fmt(r.stockMl)} mL로 너무 적어 정확히 재기 어렵습니다. 원액을 먼저 희석하거나 총량을 늘리세요.`);
   }else{
     big("criBig",r.rateMl);
-    $("criSub").innerHTML=`시간당 <strong>${amt(r.perHr)}</strong> · 하루 ${amt(r.perHr*24)} = ${fmt(r.rateMl*24)} mL`;
+    $("criSub").innerHTML=`시간당 <strong>${mass(r.perHr)}</strong> · 하루 ${mass(r.perHr*24)} = ${fmt(r.rateMl*24)} mL`;
     if(r.rateMl<0.5)warn("criMsg",`${fmt(r.rateMl)} mL/hr는 펌프로 정확히 주기 어려운 속도입니다. ‘희석해서 주입’을 쓰세요.`);
   }
 }
@@ -302,15 +309,14 @@ $("kSerum").addEventListener("input",()=>{S.kAuto=true});
 $("kAdd").addEventListener("input",()=>{S.kAuto=false});
 function calcKcl(){
   const row=DC.kRow(num("kSerum"));
-  document.querySelectorAll("#kTable tbody tr").forEach(tr=>tr.classList.toggle("on",row&&DC.K_TABLE[tr.dataset.i]===row));
+  document.querySelectorAll("#kTable tbody tr").forEach(tr=>tr.classList.toggle("on",!!row&&DC.K_TABLE[tr.dataset.i]===row));
   if(S.kAuto&&row)$("kAdd").value=row.add;
-  const bw=num("kBw"),rate=num("kRate");
-  const r=DC.kcl({addPerL:num("kAdd"),bagMl:num("kBag"),baseK:num("kBase"),kConc:num("kConc"),bw,rate});
-  let m="";
-  if(num("kSerum")>5)m="혈청 K가 5.0을 넘으면 표에 따른 보충 대상이 아닙니다.";
-  if(r.err){big("kBig",null);$("kSub").textContent="혈청 K(또는 추가량), 수액량, 앰플 농도를 입력하세요";warn("kMsg",m);return}
+  const bw=num("kBw"),rate=num("kRate"),f=fl("kFluid");
+  const r=DC.kcl({addPerL:num("kAdd"),bagMl:num("kBag"),baseK:f.k,kConc:DC.KCL_AMP,bw,rate});
+  let m=num("kSerum")>5?"혈청 K가 5.0을 넘으면 표에 따른 보충 대상이 아닙니다.":"";
+  if(r.err){big("kBig",null);$("kSub").textContent="혈청 K(또는 추가량)와 수액량을 입력하세요";warn("kMsg",m);return}
   big("kBig",r.ml);
-  let s=`KCl <strong>${fmt(r.mEq)} mEq</strong>를 수액 ${fmt(num("kBag"))} mL에 · 최종 K <strong>${fmt(r.finalK)} mEq/L</strong>`;
+  let s=`KCl <strong>${fmt(r.mEq)} mEq</strong>를 ${f.name.split(" (")[0]} ${fmt(num("kBag"))} mL에`+(f.k?` (수액 자체 K ${fmt(f.k)} mEq/L)`:"")+`<br>최종 K <strong>${fmt(r.finalK)} mEq/L</strong>`;
   if(r.maxMlHr)s+=`<br>0.5 mEq/kg/hr 상한 속도 <strong>${fmt(r.maxMlHr)} mL/hr</strong>`;
   if(row&&bw>0)s+=`<br>표 최대 속도 ${row.maxRate} mL/kg/hr × ${fmt(bw)} kg = ${fmt(row.maxRate*bw)} mL/hr`;
   $("kSub").innerHTML=s;
@@ -321,45 +327,63 @@ function calcKcl(){
   warn("kMsg",m);
 }
 
-/* ---------- 4. 수액 ---------- */
+/* ---------- 4. 인 보충 ---------- */
+function calcPhos(){
+  const f=fl("pFluid"),bw=num("pBw"),rate=num("pRate");
+  const r=DC.phos({bw,dose:num("pDose"),pConc:num("pP"),kConc:num("pK"),bagMl:num("pBag"),rate,baseK:f.k});
+  const msgs=[];
+  if(f.ca)msgs.push("하트만에는 칼슘이 들어 있어 인산과 섞으면 침전됩니다. 생리식염수 등 칼슘 없는 수액에 섞으세요.");
+  if(r.err){big("pBig",null);$("pSub").textContent=r.err;$("pMsg").innerHTML=msgs.map(t=>`<div class="warn">${t}</div>`).join("");return}
+  big("pBig",r.ml);
+  let s=`인 <strong>${fmt(r.mmol)} mmol</strong>을 ${f.name.split(" (")[0]} ${fmt(num("pBag"))} mL에 · ${fmt(rate)} mL/hr로 ${fmt(r.hours)}시간분<br>시간당 인 ${fmt(r.perHr)} mmol · 최종 ${fmt(r.pPerL)} mmol/L`;
+  if(r.kMeq>0)s+=`<br>같이 들어가는 K ${fmt(r.kMeq)} mEq → 최종 K ${fmt(r.finalK)} mEq/L`;
+  $("pSub").innerHTML=s;
+  const kTot=r.finalK*rate/1000/bw;
+  const ok=[];
+  if(kTot>DC.K_LIMIT)msgs.push(`이 수액의 K 주입 속도 <strong>${fmt(kTot)} mEq/kg/hr</strong> — 0.5 초과! KCl을 따로 넣고 있다면 더 높습니다.`);
+  else if(kTot>0)ok.push(`이 수액의 K 주입 ${fmt(kTot)} mEq/kg/hr (0.5 이하) — 다른 수액의 KCl과 합쳐서 확인하세요.`);
+  $("pMsg").innerHTML=msgs.map(t=>`<div class="warn">${t}</div>`).join("")+ok.map(t=>`<div class="ok">${t}</div>`).join("");
+}
+
+/* ---------- 5. 수액 ---------- */
 function calcFluid(){
-  const gtt=Number(segVal("fGtt"));
-  const r=DC.fluid({sp:segVal("fSp"),bw:num("fBw"),dehyd:num("fDh"),hours:num("fHr"),loss:num("fLoss"),gtt});
+  const r=DC.fluid({sp:segVal("fSp"),bw:num("fBw"),dehyd:num("fDh"),hours:num("fHr"),loss:num("fLoss")});
   if(r.err){big("fBig",null);$("fSub").textContent="체중을 입력하세요";return}
   big("fBig",r.rate);
-  const h=num("fHr")>0?num("fHr"):24;
+  const h=num("fHr")>0?num("fHr"):24,loss=num("fLoss")>0?num("fLoss"):0;
   let s=`= <strong>${fmt(r.perKgHr)} mL/kg/hr</strong> · 하루 ${fmt(r.rate*24)} mL<br>유지량 ${fmt(r.maint)} mL/day (${fmt(r.maintHr)} mL/hr)`;
   if(r.deficit>0)s+=`<br>탈수 보충 ${fmt(r.deficit)} mL ÷ ${fmt(h)}시간 = ${fmt(r.deficit/h)} mL/hr`;
-  if(num("fLoss")>0)s+=`<br>지속 손실 ${fmt(num("fLoss"))} mL/day = ${fmt(num("fLoss")/24)} mL/hr`;
-  if(r.gttMin)s+=`<br>${gtt} gtt/mL 세트: <strong>${fmt(r.gttMin)}방울/분</strong> (${fmt(r.secPerDrop)}초에 1방울)`;
-  if(h<24&&r.deficit>0)s+=`<br>${fmt(h)}시간 뒤에는 유지량+손실 ${fmt(r.maintHr+(num("fLoss")>0?num("fLoss")/24:0))} mL/hr로 줄이기`;
+  if(loss)s+=`<br>지속 손실 ${fmt(loss)} mL/day = ${fmt(loss/24)} mL/hr`;
+  if(h<24&&r.deficit>0)s+=`<br>${fmt(h)}시간 뒤에는 유지량+손실 ${fmt(r.maintHr+loss/24)} mL/hr로 줄이기`;
   $("fSub").innerHTML=s;
 }
 
-/* ---------- 5. 중탄산 ---------- */
+/* ---------- 6. 중탄산 ---------- */
 function calcBicarb(){
   const r=DC.bicarb({bw:num("bBw"),bd:num("bBd"),pct:num("bPct")});
   if(r.err){big("bBig",null);$("bSub").textContent="체중·base deficit·농도를 입력하세요";warn("bMsg","");return}
   big("bBig",r.mEq);
   $("bSub").innerHTML=`= ${fmt(r.ml)} mL (${fmt(num("bPct"))}%, ${fmt(r.conc)} mEq/mL)<br>1/4: <strong>${fmt(r.q)} mEq = ${fmt(r.qMl)} mL</strong><br>1/2: <strong>${fmt(r.h)} mEq = ${fmt(r.hMl)} mL</strong>`;
-  let m="";
-  if(r.bd<10)m="base deficit 10 미만은 일상적으로 교정하지 않습니다 (DiBartola).";
-  warn("bMsg",m);
+  warn("bMsg",r.bd<10?"base deficit 10 미만은 일상적으로 교정하지 않습니다 (DiBartola).":"");
 }
 
 /* ---------- 공통 ---------- */
-function show(p){S.p=p;document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===p));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("hide",x.id!=="p-"+p))}
-function run(){calcMix();calcCri();calcKcl();calcFluid();calcBicarb();S.drug=$("cDrug").value;S.unit=$("cUnit").value;S.cu=$("cCU").value;save()}
+function show(p){if(!$("p-"+p))p="mix";S.p=p;document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===p));document.querySelectorAll(".pane").forEach(x=>x.classList.toggle("hide",x.id!=="p-"+p))}
+function run(){calcMix();calcCri();calcKcl();calcPhos();calcFluid();calcBicarb();save()}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){show(b.dataset.p);save()}});
 Object.keys(SEGS).forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(b){segSet(id,b.dataset.v);run()}}));
 document.querySelectorAll(".chips[data-for]").forEach(c=>c.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$(c.dataset.for).value=b.dataset.v??b.textContent;run()}));
 INPUTS.forEach(k=>$(k).addEventListener("input",run));
+["kFluid","pFluid"].forEach(k=>$(k).addEventListener("change",run));
 
 /* 처음 값 */
 Object.entries(SEGS).forEach(([k,v])=>segSet(k,v));
-$("mA").value="11.2";$("mB").value="0.9";$("mT").value="7.2";$("kConc").value="2";$("kBag").value="1000";$("bPct").value="8.4";$("fHr").value="24";
-try{const o=JSON.parse(localStorage.getItem("dc1")||"null");if(o){Object.assign(S,o.S);INPUTS.forEach(k=>{if(o.v&&o.v[k]!=null)$(k).value=o.v[k]});Object.entries(o.g||{}).forEach(([k,v])=>{if(v!=null)segSet(k,v)})}}catch(e){}
-$("cDrug").value=S.drug||"";$("cUnit").value=S.unit;$("cCU").value=S.cu;
+pickDrug();
+$("mT").value="7.2";$("kBag").value="1000";$("pBag").value="500";$("pP").value="3";$("pK").value="4.4";$("bPct").value="8.4";$("fHr").value="24";
+try{const o=JSON.parse(localStorage.getItem("dc2")||"null");if(o){Object.assign(S,o.S);
+  INPUTS.forEach(k=>{if(o.v&&o.v[k]!=null)$(k).value=o.v[k]});
+  SELS.forEach(k=>{if(o.s&&o.s[k]&&[...$(k).options].some(x=>x.value===o.s[k]))$(k).value=o.s[k]});
+  Object.entries(o.g||{}).forEach(([k,v])=>{if(v!=null)segSet(k,v)})}}catch(e){}
 show(S.p);run();
 }
 </script>

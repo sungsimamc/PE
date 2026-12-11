@@ -1,19 +1,16 @@
 # 약물 계산기 계산식 근거
 
-화면: `modules/drug_calculator.html` · 계산식: `js/drug_calc.js` · 검산: `docs/drug_calc_test.js` (78개, 손계산·교과서 수치와 대조)
+화면: `modules/drug_calculator.html` · 계산식: `js/drug_calc.js` · 검산: `docs/drug_calc_test.js` (98개, 손계산·교과서 수치와 대조)
 
 원칙: **계산기는 산수만 한다.** 투여 용량(mg/kg, mL/kg)은 넣지 않았고, 처방한 값을 그대로 입력한다. 약물 프리셋은 원액 농도만 채우며 병원 바이알과 다르면 고쳐 쓴다.
 
-## 1. 농도 혼합 (HTS, 포도당 등)
+## 1. HTS (11.7% NaCl 희석)
 
-- 혼합 전후 용질량 보존: `A%·Va + B%·Vb = 목표%·(Va+Vb)` (alligation)
-  - 완성 총량 V: `Va = V×(목표−B)/(A−B)`, `Vb = V − Va`
-  - 기존 B 용액 V mL에 A 추가: `Va = V×(목표−B)/(A−목표)`
-- 부피는 그대로 더해진다고 가정(수용액에서 오차 무시 가능).
-- NaCl: 1% = 10 mg/mL, 분자량 58.44 → Na `%×0.1711 mEq/mL`, 이론 삼투농도 `%×342 mOsm/L`
-  - 검산: 0.9% = 154 mEq/L·308 mOsm/L, 3% = 513 mEq/L, 7.2% = 1,232 mEq/L·2,464 mOsm/L, 23.4% = 4 mEq/mL
-- 근거: Ansel's Pharmaceutical Calculations (Stoklosa & Ansel), Alligation 장.
-- 빠른 설정의 A = 11.2%는 요청 예시 값. 병원 고장성 식염수 제품 농도로 바꿔 쓸 것.
+- 진한 용액은 병원 재고인 11.7% NaCl로 고정, 섞을 용액은 생리식염수(0.9%) 또는 주사용수(0%) 중 선택.
+- 혼합 전후 NaCl 양 보존: `11.7·Va + B·Vb = 목표·(Va+Vb)` → `Va = 총량×(목표−B)/(11.7−B)` (alligation)
+  - 예: 7.2% 100 mL = 11.7% 58.3 mL + NS 41.7 mL, 또는 11.7% 61.5 mL + 주사용수 38.5 mL
+- NaCl: 1% = 10 mg/mL, 분자량 58.44 → Na `%×0.1711 mEq/mL`, 이론 삼투농도 `%×342 mOsm/L` (0.9% = 154 mEq/L·308, 7.2% = 1,232 mEq/L·2,464)
+- 근거: Ansel's Pharmaceutical Calculations, Alligation 장.
 
 ## 2. CRI
 
@@ -22,7 +19,7 @@
 - 희석: `넣을 약 = (mg/hr) × 총량 ÷ 주입 속도`, 원액 mL = 약량 ÷ 원액 농도, 나머지 희석액
 - 정확히 하려면 수액백에서 넣을 원액만큼 먼저 빼고 넣는다(계산은 총량 기준).
 - 근거: Plumb's Veterinary Drug Handbook; Silverstein & Hopper, Small Animal Critical Care Medicine.
-- 프리셋 농도: fentanyl 50 mcg/mL, lidocaine 2% = 20 mg/mL, ketamine 50 mg/mL, dexmedetomidine 0.5 mg/mL(동물용), dobutamine 12.5 mg/mL, norepinephrine 1 mg/mL, metoclopramide 5 mg/mL, furosemide 10 mg/mL, regular insulin 100 U/mL — **병원 재고 바이알로 확인 필요**.
+- 약물은 dobutamine 12.5, norepinephrine 1, metoclopramide 5, furosemide 10 mg/mL 네 가지만(원장 결정 2026-12-11). 농도 칸은 고칠 수 있음 — **병원 바이알로 확인 필요**.
 
 ## 3. KCl 보충
 
@@ -35,20 +32,32 @@
 | 3.6–5.0 | 20 | 25 |
 
 - 표 값은 “추가할 양”. 최대 속도 열은 추가량 × 속도 ≈ 0.5 mEq/kg/hr가 되도록 정해진 것(검산 포함).
-- 계산기는 수액 자체 K(LRS 4, Plasma-Lyte A 5)와 넣은 앰플 부피까지 반영한 최종 K로 `mEq/kg/hr`를 다시 계산해 0.5 초과면 빨간 경고.
+- KCl 앰플은 2 mEq/mL 고정(병원 제품).
+- 수액 자체 K는 수액 종류를 고르면 라벨의 KCl g/L × 1000 ÷ 74.55로 계산 (식약처 허가 성분, health.kr):
+  - 생리식염수·5% 포도당 0 / 하트만 대한약품 KCl 0.3 g/L → 4.02 mEq/L / 하트만 이노엔 KCl 0.4 g/L → 5.37 / 플라스마솔루션A KCl 0.37 g/L → 4.96
+  - 하트만은 회사마다 KCl이 다르므로 병원 제품 회사를 골라야 함.
+- 계산기는 수액 자체 K와 넣은 앰플 부피까지 반영한 최종 K로 `mEq/kg/hr`를 다시 계산해 0.5 초과면 빨간 경고.
 - 경계값(2.0, 2.5 …)은 낮은 쪽 구간에 넣음(더 많이 보충하는 쪽).
 - 근거: DiBartola SP, Fluid, Electrolyte, and Acid-Base Disorders in Small Animal Practice (Greene & Scott 표). 같은 표: Vet Clin North Am Small Anim Pract 2017, doi:10.1016/j.cvsm.2016.09.013, Table 2 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7185384/table/tbl2
 - KCl 앰플: 15% KCl = 150 mg/mL ÷ 74.55 = 2.01 mEq/mL. 제품 라벨 확인.
 
-## 4. 수액 속도
+## 4. 인 보충 (인산 제품을 수액에 섞기)
+
+- 시간당 인 = 용량(mmol/kg/hr) × 체중, 수액에 넣을 인 = 시간당 인 × 수액량 ÷ 수액 속도, 제품 mL = mmol ÷ 제품 P 농도
+- 인산칼륨이면 같이 들어가는 K = 제품 mL × 제품 K 농도 → 수액 자체 K와 합쳐 K mEq/kg/hr 다시 계산(0.5 초과 경고). 다른 수액의 KCl은 따로 합산해야 함.
+- 제품 농도 처음 값 = 미국 인산칼륨(K-Phos) 3 mmol P/mL · 4.4 mEq K/mL. **국내 병원 제품 확인 후 바꿀 것** (국내 허가 규격은 검색으로 확인 못 함).
+- 용량은 입력값. 참고 범위: 0.01–0.03 mmol/kg/hr(DiBartola·Plumb's에 흔히 인용 — 원문 직접 확인은 못 함, Cornell 자료 403), 중증·DKA 0.03–0.12 mmol/kg/hr (Cornell SACCM DKA 자료). 개 증례에서 0.022 mmol/kg/hr 사용 (JAAHA 2015;51(3):161).
+- 칼슘 함유 수액(하트만)과 섞으면 인산칼슘 침전 → 하트만을 고르면 빨간 경고. 생리식염수 등 칼슘 없는 수액 사용 (WikiVet; 일반 약학 상식, 병원 약제 호환표로 확인 권장).
+
+## 5. 수액 속도
 
 - 유지량: 개 `132 × BW^0.75`, 고양이 `80 × BW^0.75` mL/day
 - 탈수 보충: `체중(kg) × 탈수% × 10` mL를 보충 시간에 나눔
-- 속도 = 유지량/24 + 탈수 보충/시간 + 지속 손실/24, 방울 수 = mL/hr × gtt/mL ÷ 60
+- 속도 = 유지량/24 + 탈수 보충/시간 + 지속 손실/24 (펌프 사용 전제, 방울 수 계산 없음)
 - 근거: 2024 AAHA Fluid Therapy Guidelines for Dogs and Cats, JAAHA 2024;60:131–163 — https://pubmed.ncbi.nlm.nih.gov/38885492/ · 유지 수액 표 https://aaha.org/aaha-guidelines/fluid-therapy/quick-reference-fluid-tables/maintenance-fluid-rates/ · MSD Vet Manual(같은 공식)
 - 쇼크 볼루스는 넣지 않음.
 
-## 5. 중탄산나트륨
+## 6. 중탄산나트륨
 
 - 결핍량(mEq) = `0.3 × 체중(kg) × base deficit`, mL = mEq ÷ (`%×10÷84.01` mEq/mL; 8.4% = 1.0, 7% = 0.833)
 - 화면에 1/4, 1/2 양을 같이 표시. base deficit 10 미만이면 “일상적 교정 안 함” 안내.
