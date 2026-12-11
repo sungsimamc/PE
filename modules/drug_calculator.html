@@ -56,6 +56,18 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
 .kt th:first-child,.kt td:first-child{text-align:left}
 .kt th{font-size:12px;font-weight:500;color:var(--mute)}
 .kt tr.on td{background:#e8f6fa;color:var(--blue);font-weight:600}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.part{background:var(--field);border-radius:14px;padding:12px 14px}
+.part.a{background:#e8f6fa}
+.pl{font-size:14px;font-weight:600;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.part.a .pl{color:var(--blue)}
+.pv{display:flex;align-items:baseline;gap:4px;margin-top:2px}
+.pv b{font-size:clamp(34px,10.5vw,50px);font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.pv b.off{color:var(--bd)}
+.pv span{font-size:16px;color:var(--mute)}
+.plus{align-self:center;font-size:26px;color:var(--mute)}
+.tot{font-size:17px;color:var(--ink);margin-top:12px}
+.tot strong{font-weight:700}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
@@ -80,8 +92,11 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
   <!-- 1. HTS -->
   <section id="p-mix" class="pane">
     <div class="card" aria-live="polite">
-      <div class="k">11.7% NaCl</div>
-      <div class="big"><b id="mixBig" class="off">0</b><span>mL</span></div>
+      <div class="pair">
+        <div class="part a"><div class="pl">11.7% NaCl</div><div class="pv"><b id="mixA" class="off">0</b><span>mL</span></div></div>
+        <div class="plus">+</div>
+        <div class="part"><div class="pl" id="mixBL">생리식염수</div><div class="pv"><b id="mixBv" class="off">0</b><span>mL</span></div></div>
+      </div>
       <div class="sub" id="mixSub"></div>
       <div id="mixMsg"></div>
     </div>
@@ -105,8 +120,13 @@ table.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
   <!-- 2. CRI -->
   <section id="p-cri" class="pane">
     <div class="card" aria-live="polite">
-      <div class="k" id="criCap">주입 속도</div>
-      <div class="big"><b id="criBig" class="off">0</b><span id="criU">mL/hr</span></div>
+      <div id="criOne"><div class="k">원액 주입 속도</div>
+      <div class="big"><b id="criBig" class="off">0</b><span>mL/hr</span></div></div>
+      <div class="pair hide" id="criTwo">
+        <div class="part a"><div class="pl" id="criAL">원액</div><div class="pv"><b id="criA" class="off">0</b><span>mL</span></div></div>
+        <div class="plus">+</div>
+        <div class="part"><div class="pl">희석액</div><div class="pv"><b id="criD" class="off">0</b><span>mL</span></div></div>
+      </div>
       <div class="sub" id="criSub"></div>
       <div id="criMsg"></div>
     </div>
@@ -258,13 +278,13 @@ function calcMix(){
   if(bw>0&&mk>0)$("mV").value=String(Math.round(bw*mk*10)/10);
   const cb=Number(segVal("mixB")),bn=cb?"생리식염수":"주사용수";
   const t=num("mT"),v=num("mV");
-  if(isNaN(t)||isNaN(v)){big("mixBig",null);$("mixSub").textContent="목표 농도와 완성 총량을 입력하세요";warn("mixMsg","");return}
+  $("mixBL").textContent=bn;
+  const none=()=>{big("mixA",null);big("mixBv",null)};
+  if(isNaN(t)||isNaN(v)){none();$("mixSub").textContent="목표 농도와 완성 총량을 입력하세요";warn("mixMsg","");return}
   const r=DC.mix({ca:HTS,cb,ct:t,vol:v,mode:"total"});
-  if(r.err){big("mixBig",null);$("mixSub").textContent="";warn("mixMsg",r.err);return}
-  warn("mixMsg","");big("mixBig",r.va);
-  $("mixSub").innerHTML=`11.7% <strong>${fmt(r.va)} mL</strong> + ${bn} <strong>${fmt(r.vb)} mL</strong><br>= 총 <strong>${fmt(r.total)} mL · ${fmt(r.check)}%</strong>`+
-    (cb?`<br>생리식염수 ${fmt(r.total)} mL 백이면: ${fmt(r.va)} mL를 빼고 11.7% ${fmt(r.va)} mL를 넣기`:"")+
-    `<br>Na ${fmt(DC.naclNaMeqPerMl(t))} mEq/mL · 이론 삼투농도 약 ${Math.round(DC.naclOsm(t)).toLocaleString("ko-KR")} mOsm/L`;
+  if(r.err){none();$("mixSub").textContent="";warn("mixMsg",r.err);return}
+  warn("mixMsg","");big("mixA",r.va);big("mixBv",r.vb);
+  $("mixSub").innerHTML=`<div class="tot">= 총 <strong>${fmt(r.total)} mL</strong> · <strong>${fmt(r.check)}%</strong> NaCl</div>Na ${fmt(DC.naclNaMeqPerMl(t))} mEq/mL · 이론 삼투농도 약 ${Math.round(DC.naclOsm(t)).toLocaleString("ko-KR")} mOsm/L`;
 }
 
 /* ---------- 2. CRI ---------- */
@@ -283,14 +303,15 @@ $("cUnit").addEventListener("change",run);
 function calcCri(){
   const mode=segVal("criMode");$("criDil").classList.toggle("hide",mode!=="dilute");
   const r=DC.cri({bw:num("cBw"),dose:num("cDose"),unit:$("cUnit").value,conc:num("cConc"),concUnit:"mg/mL",mode,vol:num("cVol"),rate:num("cRate")});
-  if(mode==="dilute"){$("criCap").textContent="희석액에 넣을 원액";$("criU").textContent="mL"}else{$("criCap").textContent="원액 주입 속도";$("criU").textContent="mL/hr"}
+  const dil=mode==="dilute";$("criOne").classList.toggle("hide",dil);$("criTwo").classList.toggle("hide",!dil);
+  $("criAL").textContent=$("cDrug").selectedOptions[0]?$("cDrug").selectedOptions[0].text:"원액";
   const empty=[num("cBw"),num("cDose"),num("cConc")].some(isNaN);
-  if(r.err){big("criBig",null);$("criSub").textContent=empty?"체중·용량·원액 농도를 입력하세요":(r.perHr?`시간당 ${mass(r.perHr)}`:"");warn("criMsg",empty?"":r.err);return}
+  if(r.err){big("criBig",null);big("criA",null);big("criD",null);$("criSub").textContent=empty?"체중·용량·원액 농도를 입력하세요":(r.perHr?`시간당 ${mass(r.perHr)}`:"");warn("criMsg",empty?"":r.err);return}
   warn("criMsg","");
   if(mode==="dilute"){
-    big("criBig",r.stockMl);
+    big("criA",r.stockMl);big("criD",r.diluent);
     const fc=r.finalConc<1?fmt(r.finalConc*1000)+" mcg/mL":fmt(r.finalConc)+" mg/mL";
-    $("criSub").innerHTML=`원액 <strong>${fmt(r.stockMl)} mL</strong> (${mass(r.amt)}) + 희석액 <strong>${fmt(r.diluent)} mL</strong> = 총 ${fmt(num("cVol"))} mL<br><strong>${fmt(num("cRate"))} mL/hr</strong>로 주입 · 최종 ${fc} · ${fmt(r.hours)}시간분<br>시간당 ${mass(r.perHr)}`;
+    $("criSub").innerHTML=`<div class="tot">= 총 <strong>${fmt(num("cVol"))} mL</strong> → <strong>${fmt(num("cRate"))} mL/hr</strong>로 주입</div>원액 ${mass(r.amt)} · 최종 ${fc} · ${fmt(r.hours)}시간분<br>시간당 ${mass(r.perHr)}`;
     if(r.stockMl<0.1)warn("criMsg",`원액이 ${fmt(r.stockMl)} mL로 너무 적어 정확히 재기 어렵습니다. 원액을 먼저 희석하거나 총량을 늘리세요.`);
   }else{
     big("criBig",r.rateMl);
